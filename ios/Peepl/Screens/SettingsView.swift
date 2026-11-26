@@ -68,7 +68,7 @@ struct SettingsView: View {
                             if !on { openAI = false } else if Consent.agreed { openAI = true } else { askConsent = true }
                         }))
                 } header: { Text("AI help from OpenAI") } footer: {
-                    Text("Off: everything stays on this phone and Peepl uses its built-in search and templates. On: the notes you add, your search questions with short facts about everyone in your list (job, city, tags, story and recent moments, no names), and message drafts are sent to OpenAI. Notes you type can contain names. Nothing is shared with other users.")
+                    Text("Off: everything stays on this phone and Peepl uses its built-in search and templates. On: the notes you add, your search questions with short facts about everyone in your list (job, city, tags, story and recent moments), and message drafts are sent to OpenAI. Names are not sent as their own field, but stories, moments and notes you type may mention people by name. Nothing is shared with other users.")
                 }
                 Section("Notifications & permissions") {
                     Button("Open iOS Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
