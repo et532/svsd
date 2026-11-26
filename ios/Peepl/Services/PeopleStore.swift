@@ -2,44 +2,77 @@ import Foundation
 import SwiftData
 
 enum PeopleStore {
-    /// Web createPerson: someone with the same name (case-insensitive) is reused, not duplicated.
+    /// Everyone with this name, ignoring case and accents.
+    static func matches(name: String?, in context: ModelContext) -> [Person] {
+        let fold = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+        guard let w = name.map(fold), !w.isEmpty else { return [] }
+        return ((try? context.fetch(FetchDescriptor<Person>())) ?? []).filter { fold($0.name) == w }
+    }
+
+    /// Always makes a new person (two people may share a name; AddView asks first via `matches`). Mutuals are written both ways.
+    /// `existed` is kept for callers and is always false.
     @discardableResult
     static func createPerson(_ draft: Draft, note: String, in context: ModelContext, mutualOf: String? = nil) -> (person: Person, existed: Bool) {
         let all = (try? context.fetch(FetchDescriptor<Person>())) ?? []
-        let wanted = draft.name?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let same = wanted.flatMap { w in all.first { $0.name.lowercased() == w } }
-        let person: Person
-        if let same {
-            person = same
-        } else {
-            let name = draft.name?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? "New person"
-            let taken = Set(all.map(\.id))
-            var id = Capture.slug(name)
-            while taken.contains(id) { id = "\(Capture.slug(name))-\(Capture.uid())" }
-            let today = Capture.today()
-            var met = Capture.place(nil, fallback: "New York")
-            met.context = draft.met ?? "Somewhere"
-            person = Person(
-                id: id, name: name, context: draft.context ?? "unsorted", alsoContext: nil,
-                profession: Capture.professionOf(draft), story: note.trimmingCharacters(in: .whitespacesAndNewlines),
-                tags: Capture.tagsOf(draft), from: Capture.place(draft.from, fallback: "Unknown"), met: met,
-                livesNow: Capture.place(draft.lives, fallback: "Unknown"), lifeStage: Capture.parseLifeStage(note), lastContacted: today,
-                knows: draft.knowsIds + (mutualOf.map { [$0] } ?? []), mutualNotes: [:], closeness: 1)
-            person.updatedAt = Date()
-            context.insert(person)
-            for text in Capture.dedupeTodos([draft.follow, draft.goal, draft.remember]) {
-                person.addTodo(id: Capture.uid(), text: text)
-            }
-            person.moments.append(Moment(
-                id: Capture.uid(), date: Capture.parseMetDate(note, today: Date()) ?? today, title: draft.met.map { "Met at \($0)" } ?? "First meeting",
-                transcript: note.trimmingCharacters(in: .whitespacesAndNewlines), firstMeeting: true))
+        let name = draft.name?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? "New person"
+        let taken = Set(all.map(\.id))
+        var id = Capture.slug(name)
+        while taken.contains(id) { id = "\(Capture.slug(name))-\(Capture.uid())" }
+        let today = Capture.today()
+        var met = Capture.place(nil, fallback: "New York")
+        met.context = draft.met ?? "Somewhere"
+        let person = Person(
+            id: id, name: name, context: draft.context ?? "unsorted", alsoContext: nil,
+            profession: Capture.professionOf(draft), story: note.trimmingCharacters(in: .whitespacesAndNewlines),
+            tags: Capture.tagsOf(draft), from: Capture.place(draft.from, fallback: "Unknown"), met: met,
+            livesNow: Capture.place(draft.lives, fallback: "Unknown"), lifeStage: Capture.parseLifeStage(note), lastContacted: today,
+            knows: [], mutualNotes: [:], closeness: 1)
+        person.updatedAt = Date()
+        context.insert(person)
+        for text in Capture.dedupeTodos([draft.follow, draft.goal, draft.remember]) {
+            person.addTodo(id: Capture.uid(), text: text)
         }
-        if let mutualOf, mutualOf != person.id, let other = all.first(where: { $0.id == mutualOf }) {
-            if !person.knows.contains(other.id) { person.knows.append(other.id); person.updatedAt = Date() }
-            if !other.knows.contains(person.id) { other.knows.append(person.id); other.updatedAt = Date() }
-        }
+        person.moments.append(Moment(
+            id: Capture.uid(), date: Capture.parseMetDate(note, today: Date()) ?? today, title: draft.met.map { "Met at \($0)" } ?? "First meeting",
+            transcript: note.trimmingCharacters(in: .whitespacesAndNewlines), firstMeeting: true))
+        let mutuals = draft.knowsIds + (mutualOf.map { [$0] } ?? [])
+        for other in all where mutuals.contains(other.id) { link(person, other) }
         try? context.save()
-        return (person, same != nil)
+        return (person, false)
+    }
+
+    /// A note about someone you already have: it becomes a moment (plus any to-do) and, from a profile's mutual Add, a link.
+    /// Does not move lastContacted.
+    @discardableResult
+    static func addNote(_ draft: Draft, note: String, to person: Person, in context: ModelContext, mutualOf: String? = nil) -> Moment {
+        let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let moment = Moment(id: Capture.uid(), date: Capture.today(), title: Capture.parseMoment(text).what ?? "New moment", transcript: text)
+        person.moments.append(moment)
+        for t in Capture.dedupeTodos([draft.follow, draft.goal, draft.remember]) { person.addTodo(id: Capture.uid(), text: t) }
+        if let mutualOf, let other = ((try? context.fetch(FetchDescriptor<Person>())) ?? []).first(where: { $0.id == mutualOf }) { link(person, other) }
+        person.updatedAt = Date()
+        try? context.save()
+        return moment
+    }
+
+    /// Both directions; stamps updatedAt only on a side that changed.
+    static func link(_ a: Person, _ b: Person) {
+        guard a.id != b.id else { return }
+        if !a.knows.contains(b.id) { a.knows.append(b.id); a.updatedAt = Date() }
+        if !b.knows.contains(a.id) { b.knows.append(a.id); b.updatedAt = Date() }
+    }
+
+    /// Makes every existing `knows` link two-way. Idempotent; does not touch updatedAt (it is not a user edit).
+    @discardableResult
+    static func repairLinks(in context: ModelContext, save: Bool = true) -> Int {
+        let all = (try? context.fetch(FetchDescriptor<Person>())) ?? []
+        let byId = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var fixed = 0
+        for p in all { for id in p.knows {
+            if let o = byId[id], o.id != p.id, !o.knows.contains(p.id) { o.knows.append(p.id); fixed += 1 }
+        } }
+        if fixed > 0, save { try? context.save() }
+        return fixed
     }
 
     /// Web addMoment: moment, follow-up to-do, lastContacted = today, closeness +1 (max 3).

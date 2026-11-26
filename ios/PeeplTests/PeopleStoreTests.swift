@@ -51,12 +51,69 @@ final class PeopleStoreTests: XCTestCase {
         XCTAssertEqual(sam.moments.map(\.title), ["Met at pickleball meetup"])
     }
 
-    func testSameNameTwiceIsNotDuplicated() throws {
+    /// Changed on purpose (FEATURES-PLAN phase 2A): the store no longer reuses a name, two people may share one.
+    func testSameNameTwiceMakesTwoPeople() throws {
         let ctx = ModelContext(try makeContainer())
         _ = make(ctx)
-        let (_, existed) = make(ctx)
-        XCTAssertTrue(existed)
-        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Person>()), 1)
+        _ = make(ctx)
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Person>()), 2)
+        XCTAssertEqual(PeopleStore.matches(name: "  sam RIVERA ", in: ctx).count, 2)
+    }
+
+    func testMatchesIgnoresCaseAndAccents() throws {
+        let ctx = ModelContext(try makeContainer())
+        let n = "Met José Álvarez at a book club"
+        _ = PeopleStore.createPerson(Capture.parsePerson(n, people: []), note: n, in: ctx)
+        XCTAssertEqual(PeopleStore.matches(name: "jose alvarez", in: ctx).count, 1)
+        XCTAssertEqual(PeopleStore.matches(name: "Jose Alvarez Jr", in: ctx).count, 0)
+        XCTAssertEqual(PeopleStore.matches(name: nil, in: ctx).count, 0)
+    }
+
+    func testAddNoteToExistingKeepsLastContactedAndLinks() throws {
+        let ctx = ModelContext(try makeContainer())
+        let sam = make(ctx).person
+        sam.lastContacted = "2026-01-05"
+        let lena = PeopleStore.createPerson(Capture.parsePerson("Met Lena Ortiz at a book club", people: []), note: "Met Lena Ortiz at a book club", in: ctx).person
+        let n = "Met Sam Rivera again at the climbing gym. Need to send him the trail map."
+        let d = Capture.parsePerson(n, people: [])
+        let before = sam.moments.count
+        PeopleStore.addNote(d, note: n, to: sam, in: ctx, mutualOf: lena.id)
+        XCTAssertEqual(sam.moments.count, before + 1)
+        XCTAssertEqual(sam.moments.filter(\.firstMeeting).count, 1)
+        XCTAssertEqual(sam.lastContacted, "2026-01-05")
+        XCTAssertNotNil(sam.updatedAt)
+        XCTAssertEqual(sam.knows, [lena.id]); XCTAssertEqual(lena.knows, [sam.id])
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Person>()), 2)
+    }
+
+    func testNoteMutualsAreWrittenBothWays() throws {
+        let ctx = ModelContext(try makeContainer())
+        let sam = make(ctx).person
+        let n = "Met Lena Ortiz at a book club, she knows Sam Rivera"
+        let d = Capture.parsePerson(n, people: [sam])
+        XCTAssertEqual(d.knowsIds, [sam.id])
+        let lena = PeopleStore.createPerson(d, note: n, in: ctx).person
+        XCTAssertEqual(sam.knows, [lena.id]); XCTAssertEqual(lena.knows, [sam.id])
+    }
+
+    func testRepairMakesLinksTwoWayWithoutStampingAndIsIdempotent() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("repair-\(UUID().uuidString)")
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let b = Bundle(for: PeopleStoreTests.self)
+        for ext in ["", "-wal", "-shm"] {
+            guard let src = b.url(forResource: "fixture.store" + ext, withExtension: nil, subdirectory: "Fixtures") ?? b.url(forResource: "fixture.store" + ext, withExtension: nil) else { continue }
+            try fm.copyItem(at: src, to: dir.appendingPathComponent("fixture.store" + ext))
+        }
+        let ctx = ModelContext(try makeContainer(at: dir.appendingPathComponent("fixture.store")))
+        let stamps = Dictionary(uniqueKeysWithValues: try ctx.fetch(FetchDescriptor<Person>()).map { ($0.id, $0.updatedAt) })
+        XCTAssertGreaterThan(PeopleStore.repairLinks(in: ctx), 0)
+        let byId = Dictionary(uniqueKeysWithValues: try ctx.fetch(FetchDescriptor<Person>()).map { ($0.id, $0) })
+        for p in byId.values { for id in p.knows { XCTAssertTrue(byId[id]?.knows.contains(p.id) ?? true, "\(id) -> \(p.id)") } }
+        XCTAssertTrue(byId["fx-b"]!.knows.contains("fx-a"))
+        XCTAssertEqual(PeopleStore.repairLinks(in: ctx), 0)
+        for p in byId.values { XCTAssertEqual(p.updatedAt, stamps[p.id]!) }
     }
 
     func testAddMoment() throws {
