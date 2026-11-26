@@ -19,6 +19,17 @@ struct PeopleAnswer: Hashable, Sendable {
 }
 enum AskResult: Hashable, Sendable { case people(PeopleAnswer), add, moment(PersonInfo), profile(PersonInfo), none(title: String) }
 
+extension PeopleAnswer {
+    /// The same answer with each card's person swapped for the current one by id (reasons kept); nobody is searched again.
+    func refreshed(_ now: [PersonInfo]) -> PeopleAnswer {
+        let byId = Dictionary(now.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        func fix(_ ms: [Match]) -> [Match] { ms.map { var m = $0; if let p = byId[m.id] { m.person = p }; return m } }
+        var r = self
+        r.matches = fix(matches); r.groups = groups?.map { MatchGroup(label: $0.label, matches: fix($0.matches)) }; r.near = near.map(fix)
+        return r
+    }
+}
+
 /// Web ask.ts: the rule-based "Ask" (add / moment / profile / catch-up / keyword filters / buddy / trip / intro).
 enum Ask {
     /// Words that broaden a request ("sports" should find baseball and running).

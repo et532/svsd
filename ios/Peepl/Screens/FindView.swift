@@ -68,8 +68,9 @@ struct FindView: View {
         .safeAreaInset(edge: .bottom) {
             Composer(placeholder: "Ask me about people", autofocus: preset == nil, onSend: { ask($0) }, startVoice: voice).padding(.horizontal, 16).padding(.bottom, 8)
         }
-        .onChange(of: shown) { // an edit behind this screen: ask again so the cards show the new text
-            if pending == nil, let a = asked, case .people = a.result { ask(a.text, query: a.query) }
+        .onChange(of: shown) { // an edit behind this screen: show the new text on the cards; never ask again (that could call OpenAI)
+            guard let a = asked, case .people(let ans) = a.result else { return }
+            asked = Asked(text: a.text, query: a.query, result: .people(ans.refreshed(people.map(PersonInfo.init))))
         }
         .task { if let q = preset, asked == nil, pending == nil { ask(q) } }
     }

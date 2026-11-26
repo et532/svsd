@@ -18,9 +18,9 @@ final class EditPersonUITests: XCTestCase {
         shot(app, "m3-profile-menu")
         app.buttons["EditPerson"].tap()
         let name = app.textFields["EditName"]; XCTAssertTrue(name.waitForExistence(timeout: 5))
-        shot(app, "m3-edit-person")
         // Cancel with changes asks first
         name.tap(); name.typeText("x")
+        shot(app, "m3-edit-person") // keyboard up, Save visible
         app.buttons["EditCancel"].tap()
         XCTAssertTrue(app.buttons["Keep editing"].waitForExistence(timeout: 5))
         app.buttons["Keep editing"].tap()
@@ -28,6 +28,16 @@ final class EditPersonUITests: XCTestCase {
         name.typeText("Jordan Leigh")
         app.buttons["EditSave"].tap()
         XCTAssertTrue(app.staticTexts["Jordan Leigh"].firstMatch.waitForExistence(timeout: 10), "the profile shows the new name")
+        // the new name shows in the Connections list and on the mindmap (its name pill)
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Connections"].waitForExistence(timeout: 10)); app.buttons["Connections"].tap()
+        let row = app.staticTexts["Jordan Leigh"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the list shows the new name")
+        row.tap()
+        XCTAssertTrue(app.buttons["View connections"].waitForExistence(timeout: 10)); app.buttons["View connections"].tap()
+        XCTAssertTrue(app.buttons["View Jordan Leigh"].waitForExistence(timeout: 10), "the mindmap shows the new name")
+        app.buttons["View Jordan Leigh"].tap()
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 10))
         app.buttons["More"].tap(); app.buttons["DeletePerson"].tap()
         XCTAssertTrue(app.sheets.buttons["Delete person"].waitForExistence(timeout: 5))
         shot(app, "m3-delete-confirm")

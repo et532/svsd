@@ -98,7 +98,9 @@ extension AIClient {
         return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 
+    nonisolated(unsafe) static var rankCalls = 0 // tests: an edit must not trigger another rank
     static func rank(_ query: String, result: AskResult, people: [PersonInfo], embedder: Embedder) async -> AskResult {
+        rankCalls += 1
         // A relaxed answer (groups + note) already explains itself; the AI's flat list would drop that.
         guard enabled, case .people(let a) = result, a.groups == nil else { return result }
         var seen = Set(a.matches.map(\.person.id))
