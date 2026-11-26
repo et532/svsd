@@ -118,14 +118,12 @@ struct ProfileView: View {
 
     private func addTag(_ text: String?) {
         guard let tag = text?.lowercased(), !person.tags.contains(tag) else { go(Motion.snap) { addingTag = false }; return }
-        go(Motion.snap) { addingTag = false; person.tags.append(tag) }
-        try? context.save()
+        go(Motion.snap) { addingTag = false; PeopleStore.addTag(tag, to: person, in: context) }
     }
 
     private func addTodo(_ text: String?) {
         guard let text else { go(Motion.snap) { addingTodo = false }; return }
-        go(Motion.smooth) { addingTodo = false; person.addTodo(id: Capture.uid(), text: text) }
-        try? context.save()
+        go(Motion.smooth) { addingTodo = false; PeopleStore.addTodo(text, to: person, in: context) }
     }
 
     private var isDue: Bool { !Nudges.due([person], today: Capture.today(), snoozed: snoozed).isEmpty }
@@ -229,7 +227,7 @@ struct ProfileView: View {
             VStack(spacing: 0) {
                 ForEach(person.orderedTodos) { t in
                     VStack(spacing: 0) {
-                        Button { go(Motion.snap) { t.done.toggle() }; try? context.save() } label: {
+                        Button { go(Motion.snap) { PeopleStore.setTodo(t, of: person, done: !t.done, in: context) } } label: {
                             TodoRowLabel(text: t.text, done: t.done, bounce: !reduce)
                         }
                         .buttonStyle(PressStyle(scale: 0.99))
