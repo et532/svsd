@@ -2,10 +2,7 @@ import Foundation
 import SwiftData
 @testable import Peepl
 
-/// In-memory container, or on disk at `url` so a test can re-open the same store.
+/// In-memory container, or on disk at `url` so a test can re-open the same store. Same builder (and migration plan) as the app.
 func makeContainer(at url: URL? = nil) throws -> ModelContainer {
-    let schema = Schema([Person.self, Moment.self, Todo.self])
-    let config = url.map { ModelConfiguration(schema: schema, url: $0) }
-        ?? ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
-    return try ModelContainer(for: schema, configurations: [config])
+    try PeeplStore.container(url: url, inMemory: url == nil)
 }

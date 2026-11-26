@@ -3,9 +3,29 @@ import SwiftData
 
 @main
 struct PeeplApp: App {
+    // -PeeplInMemory YES: a throwaway store, so every UI test starts from the same people
+    private let container = Result { try PeeplStore.container(inMemory: UserDefaults.standard.bool(forKey: "PeeplInMemory")) }
+
     var body: some Scene {
-        WindowGroup { RootView() }
-            // -PeeplInMemory YES: a throwaway store, so every UI test starts from the same people
-            .modelContainer(for: [Person.self, Moment.self, Todo.self], inMemory: UserDefaults.standard.bool(forKey: "PeeplInMemory"))
+        WindowGroup {
+            switch container {
+            case .success(let c): RootView().modelContainer(c)
+            case .failure(let error): StoreErrorView(error: error)
+            }
+        }
+    }
+}
+
+/// Shown when the saved people can't be opened. Deliberately offers no reset: the store on disk is left exactly as it was.
+private struct StoreErrorView: View {
+    let error: Error
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Peepl can't open your people right now").font(.title3.weight(.semibold))
+            Text("Your data is untouched and still on this phone. Please don't delete the app. Update Peepl or restart your phone, then try again.")
+            Text(String(describing: error)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
