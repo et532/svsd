@@ -6,13 +6,22 @@ import SwiftUI
 struct BackupFile: Codable {
     struct T: Codable { var id: String; var text: String; var done: Bool; var order: Int? }
     struct M: Codable { var id: String; var date: String; var title: String; var text: String?; var transcript: String?; var seconds: Int?; var firstMeeting: Bool }
+    struct K: Codable { var id: String; var label: String; var month: Int; var day: Int; var year: Int? }
     struct P: Codable {
         var id, name, context: String; var alsoContext: String?; var profession, story: String; var tags: [String]
         var from, met, livesNow: Place; var lifeStage: String?; var lastContacted: String; var knows: [String]
         var mutualNotes: [String: String]; var closeness: Int?; var todos: [T]; var moments: [M]
+        // version 2; optional so version 1 files still decode
+        var updatedAt: String?; var remindEveryDays: Int?; var metDateUnknown: Bool?; var removedItemIds: [String]?; var keyDates: [K]?
     }
     struct Counts: Codable { var people: Int; var moments: Int }
-    static let currentVersion = 1
+    static let currentVersion = 2
+    /// updatedAt as ISO 8601 with milliseconds; reading also takes plain seconds (hand-made files).
+    static func isoString(_ d: Date) -> String { let f = ISO8601DateFormatter(); f.formatOptions.insert(.withFractionalSeconds); return f.string(from: d) }
+    static func isoDate(_ s: String) -> Date? {
+        let f = ISO8601DateFormatter(); f.formatOptions.insert(.withFractionalSeconds)
+        return f.date(from: s) ?? ISO8601DateFormatter().date(from: s)
+    }
     var version = BackupFile.currentVersion
     var exportedAt: String?  // optional so old files still decode
     var counts: Counts?
@@ -25,7 +34,9 @@ struct BackupFile: Codable {
               from: p.from, met: p.met, livesNow: p.livesNow, lifeStage: p.lifeStage, lastContacted: p.lastContacted, knows: p.knows,
               mutualNotes: p.mutualNotes, closeness: p.closeness,
               todos: p.todos.map { T(id: $0.id, text: $0.text, done: $0.done, order: $0.order) },
-              moments: p.moments.map { M(id: $0.id, date: $0.date, title: $0.title, text: $0.text, transcript: $0.transcript, seconds: $0.seconds, firstMeeting: $0.firstMeeting) })
+              moments: p.moments.map { M(id: $0.id, date: $0.date, title: $0.title, text: $0.text, transcript: $0.transcript, seconds: $0.seconds, firstMeeting: $0.firstMeeting) },
+              updatedAt: p.updatedAt.map(Self.isoString), remindEveryDays: p.remindEveryDays, metDateUnknown: p.metDateUnknown,
+              removedItemIds: p.removedItemIds, keyDates: p.keyDates.map { K(id: $0.id, label: $0.label, month: $0.month, day: $0.day, year: $0.year) })
         }
         exportedAt = ISO8601DateFormatter().string(from: Date())
         counts = Counts(people: self.people.count, moments: self.people.reduce(0) { $0 + $1.moments.count })
@@ -43,9 +54,12 @@ struct BackupFile: Codable {
         if n > currentVersion { throw Failure(errorDescription: "This backup was made by a newer version of Peepl. Update the app to restore it.") }
         guard let f = try? JSONDecoder().decode(BackupFile.self, from: data) else { throw Failure(errorDescription: "That backup file is damaged.") }
         let ids = f.people.map(\.id)
-        let inner = f.people.flatMap { p in p.todos.map(\.id) + p.moments.map(\.id) }
+        let inner = f.people.flatMap { p in p.todos.map(\.id) + p.moments.map(\.id) + (p.keyDates ?? []).map(\.id) }
         guard !ids.contains(""), Set(ids).count == ids.count, !inner.contains(""), Set(inner).count == inner.count else {
             throw Failure(errorDescription: "That backup file is damaged (repeated or empty ids).")
+        }
+        guard f.people.allSatisfy({ p in (p.updatedAt.map { isoDate($0) != nil } ?? true) && (p.keyDates ?? []).allSatisfy { (1...12).contains($0.month) && (1...31).contains($0.day) } }) else {
+            throw Failure(errorDescription: "That backup file is damaged (bad dates).")
         }
         return f
     }
@@ -61,17 +75,36 @@ struct BackupFile: Codable {
         return url
     }
 
-    private static func fill(_ p: Person, from d: P, context: ModelContext) {
+    private static func moment(_ x: M) -> Moment { Moment(id: x.id, date: x.date, title: x.title, text: x.text, transcript: x.transcript, seconds: x.seconds, firstMeeting: x.firstMeeting) }
+    private static func keyDate(_ x: K) -> KeyDate { KeyDate(id: x.id, label: x.label, month: x.month, day: x.day, year: x.year) }
+
+    /// The phone's person becomes the file's, minus any item whose id is in `removed` (which becomes their removedItemIds).
+    private static func fill(_ p: Person, from d: P, removed: [String], context: ModelContext) {
         p.name = d.name; p.context = d.context; p.alsoContext = d.alsoContext; p.profession = d.profession; p.story = d.story; p.tags = d.tags
         p.from = d.from; p.met = d.met; p.livesNow = d.livesNow; p.lifeStage = d.lifeStage; p.lastContacted = d.lastContacted
         p.knows = d.knows; p.mutualNotes = d.mutualNotes; p.closeness = d.closeness
-        Array(p.todos).forEach(context.delete); Array(p.moments).forEach(context.delete)
-        p.todos = d.todos.enumerated().map { Todo(id: $1.id, text: $1.text, done: $1.done, order: $1.order ?? $0) }
-        p.moments = d.moments.map { Moment(id: $0.id, date: $0.date, title: $0.title, text: $0.text, transcript: $0.transcript, seconds: $0.seconds, firstMeeting: $0.firstMeeting) }
+        p.updatedAt = d.updatedAt.flatMap(isoDate); p.remindEveryDays = d.remindEveryDays; p.metDateUnknown = d.metDateUnknown ?? false
+        p.removedItemIds = removed
+        let gone = Set(removed)
+        Array(p.todos).forEach(context.delete); Array(p.moments).forEach(context.delete); Array(p.keyDates).forEach(context.delete)
+        p.todos = d.todos.enumerated().filter { !gone.contains($1.id) }.map { Todo(id: $1.id, text: $1.text, done: $1.done, order: $1.order ?? $0) }
+        p.moments = d.moments.filter { !gone.contains($0.id) }.map(moment)
+        p.keyDates = (d.keyDates ?? []).filter { !gone.contains($0.id) }.map(keyDate)
     }
 
-    /// Merge adds new ids and keeps the newer copy on a clash (newer lastContacted, then more moments, else the phone's); never deletes.
-    /// Replace makes the phone match the file. One save at the end; any throw rolls everything back.
+    /// Merge: is the file's copy of this person the newer one? updatedAt on both sides decides; a side with one beats a side
+    /// without; with neither, the newer lastContacted, then more moments, else the phone's.
+    static func fileIsNewer(_ d: P, than p: Person) -> Bool {
+        switch (d.updatedAt.flatMap(isoDate), p.updatedAt) {
+        case let (f?, m?): return f > m
+        case (_?, nil): return true
+        case (nil, _?): return false
+        case (nil, nil): return d.lastContacted > p.lastContacted || (d.lastContacted == p.lastContacted && d.moments.count > p.moments.count)
+        }
+    }
+
+    /// Merge adds new ids and keeps the newer copy on a clash (`fileIsNewer`); never deletes, and never brings back an item id
+    /// either side has in removedItemIds (both lists are kept). Replace makes the phone match the file. One save at the end; any throw rolls everything back.
     @discardableResult
     func restore(into context: ModelContext, mode: Mode) throws -> Result {
         var r = Result(total: people.count)
@@ -82,15 +115,21 @@ struct BackupFile: Codable {
                     let n = Person(id: d.id, name: d.name, context: d.context, alsoContext: d.alsoContext, profession: d.profession, story: d.story, tags: d.tags,
                                    from: d.from, met: d.met, livesNow: d.livesNow, lifeStage: d.lifeStage, lastContacted: d.lastContacted, knows: d.knows,
                                    mutualNotes: d.mutualNotes, closeness: d.closeness)
-                    context.insert(n); Self.fill(n, from: d, context: context); r.added += 1; continue
+                    context.insert(n); Self.fill(n, from: d, removed: d.removedItemIds ?? [], context: context); r.added += 1; continue
                 }
-                let fileWins = mode == .replace || d.lastContacted > p.lastContacted || (d.lastContacted == p.lastContacted && d.moments.count > p.moments.count)
-                if fileWins { Self.fill(p, from: d, context: context); r.updated += 1; continue }
-                let haveM = Set(p.moments.map(\.id)), haveT = Set(p.todos.map(\.id))
-                let m = d.moments.filter { !haveM.contains($0.id) }, t = d.todos.filter { !haveT.contains($0.id) }
-                for x in m { p.moments.append(Moment(id: x.id, date: x.date, title: x.title, text: x.text, transcript: x.transcript, seconds: x.seconds, firstMeeting: x.firstMeeting)) }
-                for x in t { p.addTodo(id: x.id, text: x.text) }
-                if !m.isEmpty || !t.isEmpty { r.updated += 1 }
+                if mode == .replace { Self.fill(p, from: d, removed: d.removedItemIds ?? [], context: context); r.updated += 1; continue }
+                var removed = p.removedItemIds
+                // Merge never deletes from the phone, so ids of items the phone still holds are not adopted
+                let held = Set(p.moments.map(\.id)).union(p.todos.map(\.id)).union(p.keyDates.map(\.id))
+                for id in d.removedItemIds ?? [] where !removed.contains(id) && !held.contains(id) { removed.append(id) }
+                if Self.fileIsNewer(d, than: p) { Self.fill(p, from: d, removed: removed, context: context); r.updated += 1; continue }
+                let skip = Set(removed).union(p.moments.map(\.id)).union(p.todos.map(\.id)).union(p.keyDates.map(\.id))
+                let m = d.moments.filter { !skip.contains($0.id) }, t = d.todos.filter { !skip.contains($0.id) }, k = (d.keyDates ?? []).filter { !skip.contains($0.id) }
+                for x in m { p.moments.append(Self.moment(x)) }
+                for x in t { p.todos.append(Todo(id: x.id, text: x.text, done: x.done, order: (p.todos.map(\.order).max() ?? -1) + 1)) }
+                for x in k { p.keyDates.append(Self.keyDate(x)) }
+                if removed != p.removedItemIds { p.removedItemIds = removed }
+                if !m.isEmpty || !t.isEmpty || !k.isEmpty { r.updated += 1 }
             }
             if mode == .replace {
                 let keep = Set(people.map(\.id))
