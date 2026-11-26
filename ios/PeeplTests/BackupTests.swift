@@ -80,17 +80,125 @@ final class BackupTests: XCTestCase {
         let good = try Data(contentsOf: BackupFile.export(people: all(ctx)))
         let json = String(decoding: good, as: UTF8.self)
         XCTAssertThrowsError(try BackupFile.read(Data("not json".utf8)))
-        let newer = json.replacingOccurrences(of: "\"version\" : 1", with: "\"version\" : 2")
+        XCTAssertTrue(json.contains("\"version\" : 2"))
+        let newer = json.replacingOccurrences(of: "\"version\" : 2", with: "\"version\" : 3")
         XCTAssertThrowsError(try BackupFile.read(Data(newer.utf8))) { XCTAssertTrue($0.localizedDescription.contains("newer version")) }
         var dup = try BackupFile.read(good); dup.people.append(dup.people[0])
-        let enc = try JSONEncoder().encode(dup)
-        XCTAssertThrowsError(try BackupFile.read(enc))
+        XCTAssertThrowsError(try BackupFile.read(JSONEncoder().encode(dup)))
+        var dupKey = try BackupFile.read(good)
+        dupKey.people[0].keyDates = [.init(id: "k", label: "A", month: 1, day: 1), .init(id: "k", label: "B", month: 2, day: 2)]
+        XCTAssertThrowsError(try BackupFile.read(JSONEncoder().encode(dupKey)))
+        var badMonth = try BackupFile.read(good); badMonth.people[0].keyDates = [.init(id: "k", label: "A", month: 13, day: 1)]
+        XCTAssertThrowsError(try BackupFile.read(JSONEncoder().encode(badMonth)))
+        var badDate = try BackupFile.read(good); badDate.people[0].updatedAt = "yesterday"
+        XCTAssertThrowsError(try BackupFile.read(JSONEncoder().encode(badDate)))
         XCTAssertEqual(try all(ctx).count, 1)
+        XCTAssertEqual(try all(ctx)[0].name, "Name a"); XCTAssertEqual(try all(ctx)[0].moments.count, 1)
     }
 
     func testOldFileWithoutNewFieldsDecodes() throws {
         let f = try BackupFile.read(Data(#"{"version":1,"people":[],"nameFixes":{}}"#.utf8))
         XCTAssertNil(f.exportedAt); XCTAssertNil(f.counts)
+    }
+
+    // MARK: version 2
+
+    func fixtureV1() throws -> BackupFile {
+        let b = Bundle(for: BackupTests.self)
+        let url = try XCTUnwrap(b.url(forResource: "backup-v1", withExtension: "json", subdirectory: "Fixtures") ?? b.url(forResource: "backup-v1", withExtension: "json"))
+        return try BackupFile.read(Data(contentsOf: url))
+    }
+
+    func checkFixture(_ ctx: ModelContext) throws {
+        let ps = try all(ctx).filter { $0.id.hasPrefix("fx-") }
+        XCTAssertEqual(ps.map(\.id), ["fx-a", "fx-b", "fx-c"])
+        XCTAssertEqual(ps.map(\.closeness), [3, 1, 2])
+        for p in ps {
+            XCTAssertEqual(p.moments.count, 3); XCTAssertEqual(p.orderedTodos.map(\.done), [true, false])
+            XCTAssertNil(p.updatedAt); XCTAssertNil(p.remindEveryDays); XCTAssertFalse(p.metDateUnknown)
+            XCTAssertEqual(p.removedItemIds, []); XCTAssertEqual(p.keyDates.count, 0)
+        }
+    }
+
+    func testV1FixtureRestoresWithMergeAndReplace() throws {
+        let f = try fixtureV1()
+        XCTAssertEqual(f.version, 1)
+        let merged = ModelContext(try makeContainer()); add(merged, "mine")
+        let r = try f.restore(into: merged, mode: .merge)
+        XCTAssertEqual(r.added, 3); try checkFixture(merged); XCTAssertEqual(try all(merged).count, 4)
+        let replaced = ModelContext(try makeContainer()); add(replaced, "mine")
+        try f.restore(into: replaced, mode: .replace)
+        try checkFixture(replaced); XCTAssertEqual(try all(replaced).count, 3)
+    }
+
+    func testV2RoundTripsNewFields() throws {
+        let a = ModelContext(try makeContainer())
+        let p = add(a, "p"); let when = Date(timeIntervalSince1970: 1_790_000_000.123)
+        p.updatedAt = when; p.remindEveryDays = 0; p.metDateUnknown = true; p.removedItemIds = ["gone-1", "gone-2"]
+        p.keyDates = [KeyDate(id: "k1", label: "Birthday", month: 2, day: 29), KeyDate(id: "k2", label: "Anniversary", month: 6, day: 1, year: 2020)]
+        add(a, "q") // v2 person with no new fields set
+        try a.save()
+        let data = try Data(contentsOf: BackupFile.export(people: all(a)))
+        XCTAssertEqual(try BackupFile.read(data).version, 2)
+        let b = ModelContext(try makeContainer())
+        try BackupFile.read(data).restore(into: b, mode: .replace)
+        let ps = try all(b), r = ps[0]
+        XCTAssertEqual(try XCTUnwrap(r.updatedAt).timeIntervalSince1970, when.timeIntervalSince1970, accuracy: 0.001)
+        XCTAssertEqual(r.remindEveryDays, 0); XCTAssertTrue(r.metDateUnknown); XCTAssertEqual(r.removedItemIds, ["gone-1", "gone-2"])
+        let k = r.keyDates.sorted { $0.id < $1.id }
+        XCTAssertEqual(k.map(\.id), ["k1", "k2"]); XCTAssertEqual(k.map(\.label), ["Birthday", "Anniversary"])
+        XCTAssertEqual(k.map(\.month), [2, 6]); XCTAssertEqual(k.map(\.day), [29, 1]); XCTAssertEqual(k.map(\.year), [nil, 2020])
+        XCTAssertNil(ps[1].updatedAt); XCTAssertNil(ps[1].remindEveryDays); XCTAssertFalse(ps[1].metDateUnknown); XCTAssertEqual(ps[1].keyDates.count, 0)
+        // a merge into the same phone again changes nothing (no duplicated key dates)
+        try BackupFile.read(data).restore(into: b, mode: .merge)
+        XCTAssertEqual(try all(b)[0].keyDates.count, 2)
+    }
+
+    func testPhoneEditSurvivesOlderFile() throws {
+        let t0 = Date(timeIntervalSince1970: 1_790_000_000)
+        // the file would win on today's rule (newer contact, more moments) but its updatedAt is older
+        let src = ModelContext(try makeContainer()); let s = add(src, "p", last: "2026-09-01", moments: 3); s.updatedAt = t0; try src.save()
+        let f = try fileOf(src)
+        let ctx = ModelContext(try makeContainer()); let p = add(ctx, "p", last: "2026-01-01"); p.name = "Edited"; p.updatedAt = t0.addingTimeInterval(60)
+        try f.restore(into: ctx, mode: .merge)
+        XCTAssertEqual(try all(ctx)[0].name, "Edited")
+        XCTAssertEqual(try all(ctx)[0].moments.count, 3) // still gains the file's other moments
+        // a file with an updatedAt beats a phone without one, even with an older contact date
+        let ctx2 = ModelContext(try makeContainer()); let q = add(ctx2, "p", last: "2026-12-01", moments: 5); q.name = "No stamp"
+        try f.restore(into: ctx2, mode: .merge)
+        XCTAssertEqual(try all(ctx2)[0].name, "Name p")
+        // a phone with an updatedAt beats a version 1 style file without one
+        let old = ModelContext(try makeContainer()); add(old, "p", last: "2026-12-01", moments: 5)
+        let v1 = try fileOf(old)
+        XCTAssertNil(v1.people[0].updatedAt)
+        let ctx3 = ModelContext(try makeContainer()); let m = add(ctx3, "p", last: "2026-01-01"); m.name = "Stamped"; m.updatedAt = t0
+        try v1.restore(into: ctx3, mode: .merge)
+        XCTAssertEqual(try all(ctx3)[0].name, "Stamped")
+        // Replace still makes the phone match the file
+        let ctx4 = ModelContext(try makeContainer()); let n = add(ctx4, "p"); n.name = "Newer"; n.updatedAt = t0.addingTimeInterval(999)
+        try f.restore(into: ctx4, mode: .replace)
+        XCTAssertEqual(try all(ctx4)[0].name, "Name p")
+        XCTAssertEqual(try all(ctx4)[0].updatedAt, t0)
+    }
+
+    func testRemovedItemsStayRemovedOnMerge() throws {
+        let t0 = Date(timeIntervalSince1970: 1_790_000_000)
+        let src = ModelContext(try makeContainer()); let s = add(src, "p", moments: 2)
+        s.keyDates = [KeyDate(id: "k1", label: "Birthday", month: 5, day: 4)]; s.removedItemIds = ["from-file"]; s.updatedAt = t0; try src.save()
+        let f = try fileOf(src)
+        for phoneNewer in [true, false] {
+            let ctx = ModelContext(try makeContainer()); let p = add(ctx, "p", moments: 1)
+            // the phone deleted moment m1, to-do t0 and the birthday since that backup
+            p.todos.filter { $0.id == "p-t0" }.forEach(ctx.delete)
+            p.removedItemIds = ["p-m1", "p-t0", "k1"]; p.updatedAt = t0.addingTimeInterval(phoneNewer ? 60 : -60); try ctx.save()
+            try f.restore(into: ctx, mode: .merge)
+            let r = try all(ctx)[0]
+            XCTAssertEqual(r.moments.map(\.id), ["p-m0"], "phoneNewer \(phoneNewer)")
+            XCTAssertEqual(r.todos.map(\.id), ["p-t1"], "phoneNewer \(phoneNewer)")
+            XCTAssertEqual(r.keyDates.count, 0, "phoneNewer \(phoneNewer)")
+            XCTAssertEqual(Set(r.removedItemIds), ["p-m1", "p-t0", "k1", "from-file"], "phoneNewer \(phoneNewer)")
+            XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Moment>()), 1)
+        }
     }
 
     func testFiveHundredRestoreIsFast() throws {
