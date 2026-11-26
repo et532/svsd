@@ -174,6 +174,7 @@ struct BackupImporter: ViewModifier {
         guard let f = pending else { return }
         do {
             let r = try f.restore(into: context, mode: mode)
+            PeopleStore.repairLinks(in: context) // restore() itself stays faithful to the file
             nav.say(mode == .replace ? "Restored \(r.total) people" : "Merged: \(r.added) added, \(r.updated) updated")
             onRestored?()
         } catch { nav.say("Couldn't restore: \(error.localizedDescription)") }

@@ -8,16 +8,19 @@ enum AddMany {
     }
 
     /// One profile per person note (same parse as a single note), all linked to each other both ways.
+    /// Someone you already have (first match) gets their part as a moment instead; their id is in `merged`.
     @MainActor static func create(_ notes: [PersonNote], people: [Person], in context: ModelContext,
-                                  aiFor: (String) async -> Draft? = { _ in nil }) async -> [Person] {
-        var made: [Person] = []
+                                  aiFor: (String) async -> Draft? = { _ in nil }) async -> (made: [Person], merged: Set<String>) {
+        var made: [Person] = [], merged: Set<String> = []
         for n in notes {
             let d = Capture.parsePerson(n.text, people: people).merged(with: await aiFor(n.text))
-            made.append(PeopleStore.createPerson(d, note: n.text, in: context).person)
+            if let old = PeopleStore.matches(name: d.name, in: context).first {
+                PeopleStore.addNote(d, note: n.text, to: old, in: context); merged.insert(old.id); made.append(old)
+            } else { made.append(PeopleStore.createPerson(d, note: n.text, in: context)) }
         }
-        for p in made { for q in made where q.id != p.id && !p.knows.contains(q.id) { p.knows.append(q.id) } }
+        for p in made { for q in made { PeopleStore.link(p, q) } }
         try? context.save()
-        return made
+        return (made, merged)
     }
 }
 
@@ -45,19 +48,20 @@ struct AddView: View {
     @Environment(\.modelContext) private var context
     @Query private var people: [Person]
 
-    private enum Phase { case idle, choosing([Person]), creating(String), done(Person), doneMany([Person]) }
+    private enum Phase { case idle, choosing([Person]), existing([Person], Draft), creating(String), done(Person), doneMany([Person], merged: Set<String>) }
     @State private var phase = Phase.idle
     @State private var session = AddSession()
     private var note: String { get { session.note } nonmutating set { session.note = newValue } }
     private var ticked: Set<CoverRow> { get { session.ticked } nonmutating set { session.ticked = newValue } }
     @State private var showCover = !UserDefaults.standard.bool(forKey: OnboardingState.firstAddKey)
+    @State private var composerKey = 0 // a new key remounts the composer, which autofocuses: the keyboard comes back after Add another
     @State private var tickTask: Task<Void, Never>?
     @Namespace private var ns
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     /// `Phase` carries values and is not Equatable, so animations key on this.
     private var phaseKey: Int {
-        switch phase { case .idle: 0; case .choosing: 1; case .creating: 2; case .done: 3; case .doneMany: 4 }
+        switch phase { case .idle: 0; case .choosing: 1; case .creating: 2; case .done: 3; case .doneMany: 4; case .existing: 5 }
     }
     private var enter: AnyTransition { reduce ? .opacity : .opacity.combined(with: .offset(y: 12)) }
 
@@ -85,6 +89,17 @@ struct AddView: View {
                             Text("Neither, add a new profile").font(Theme.font(15, .medium)).foregroundStyle(.white)
                                 .padding(.horizontal, 18).padding(.vertical, 12).background(Theme.night, in: .capsule)
                         }.buttonStyle(PressStyle(scale: 0.96)).modifier(Arrive(c.count, step: 0.05))
+                    case .existing(let c, let d):
+                        bubble
+                        title(c.count == 1 ? "You already have \(c[0].name)." : "You have \(c.count) people named \(c[0].name).")
+                        ForEach(Array(c.enumerated()), id: \.element.id) { i, p in
+                            Button { addToProfile(p, d) } label: { candidateRow(p, action: "Add to their profile") }.buttonStyle(PressStyle(scale: 0.98))
+                                .accessibilityIdentifier("addToProfile").modifier(Arrive(i, step: 0.05))
+                        }
+                        Button { Task { await finishNew(d, note) } } label: {
+                            Text("New profile").font(Theme.font(15, .medium)).foregroundStyle(.white)
+                                .padding(.horizontal, 18).padding(.vertical, 12).background(Theme.night, in: .capsule)
+                        }.buttonStyle(PressStyle(scale: 0.96)).accessibilityIdentifier("newProfile").modifier(Arrive(c.count, step: 0.05))
                     case .creating:
                         bubble
                         let notes = mutualOf == nil ? Capture.splitPeople(note) : []
@@ -104,14 +119,15 @@ struct AddView: View {
                         Button { nav.replaceTop(.profile(p.id)) } label: { ResultCard(person: p) }.buttonStyle(PressStyle(scale: 0.98))
                             .modifier(Arrive(0, scale: 0.96, spring: true)).matchedGeometryEffect(id: "result", in: ns)
                         afterSave(open: p.id)
-                    case .doneMany(let ps):
+                    case .doneMany(let ps, let merged):
                         counter
                         bubble
                         ForEach(Array(ps.enumerated()), id: \.element.id) { i, p in
                             Button { nav.replaceTop(.profile(p.id)) } label: { ResultCard(person: p) }.buttonStyle(PressStyle(scale: 0.98))
                                 .modifier(Arrive(i, step: 0.08, scale: 0.96, spring: true))
                         }
-                        Text("\(AddMany.list(ps.map(\.firstName))) were met together, so they're linked as mutuals.")
+                        Text("\(AddMany.list(ps.map(\.firstName))) were met together, so they're linked as mutuals."
+                             + (merged.isEmpty ? "" : " Added to the profile you already had for \(AddMany.list(ps.filter { merged.contains($0.id) }.map(\.name)))."))
                             .font(Theme.font(13)).foregroundStyle(Theme.inkMuted).modifier(Arrive(ps.count, step: 0.08))
                         afterSave(open: ps[0].id)
                     }
@@ -121,12 +137,15 @@ struct AddView: View {
                 .animation(Motion.animation(Motion.smooth, reduce: reduce), value: phaseKey)
             }
         }
-        .sensoryFeedback(.success, trigger: phaseKey) { _, new in new >= 3 } // the result card landed
+        .onChange(of: phaseKey) { _, k in // a chooser needs the whole screen: drop the keyboard so the last button is visible
+            if k == 1 || k == 5 { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+        }
+        .sensoryFeedback(.success, trigger: phaseKey) { _, new in new >= 3 && new != 5 } // the result card landed
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
                 if showCover, case .idle = phase { CoverChecklist(ticked: ticked).transition(.opacity) }
                 Composer(placeholder: MeetWhere.saved().first?.addPlaceholder ?? MeetWhere.defaultPlaceholder, autofocus: true, onSend: send, people: people,
-                         primer: true, onText: coverText)
+                         primer: true, onText: coverText).id(composerKey)
             }
             .padding(.horizontal, 16).padding(.bottom, 8)
         }
@@ -139,7 +158,7 @@ struct AddView: View {
     /// Primary "Add another" (back to a fresh note, the composer keeps the keyboard up) and a quiet "Open profile".
     private func afterSave(open id: String) -> some View {
         VStack(spacing: 4) {
-            Button { withAnimation(Motion.animation(Motion.easeFast, reduce: reduce)) { session.another(); phase = .idle } } label: {
+            Button { withAnimation(Motion.animation(Motion.easeFast, reduce: reduce)) { session.another(); composerKey += 1; phase = .idle } } label: {
                 Text("Add another").font(Theme.font(16, .medium)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 52).background(Theme.night, in: .capsule)
             }.buttonStyle(PressStyle(scale: 0.97)).accessibilityIdentifier("addAnother")
@@ -173,12 +192,14 @@ struct AddView: View {
             .transition(reduce ? .opacity : .move(edge: .bottom).combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)).combined(with: .opacity))
     }
 
-    private func candidateRow(_ p: Person) -> some View {
+    private func candidateRow(_ p: Person, action: String? = nil) -> some View {
         HStack(spacing: 12) {
             Avatar(id: p.id, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(p.name).font(Theme.font(16, .medium)).foregroundStyle(Theme.ink)
-                Text("Last updated \(monthYear(p.lastContacted))").font(Theme.font(13)).foregroundStyle(Theme.inkMuted)
+                Text(p.subtitle.isEmpty ? "Last updated \(monthYear(p.lastContacted))" : p.subtitle).font(Theme.font(13)).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                if !p.subtitle.isEmpty { Text("Last updated \(monthYear(p.lastContacted))").font(Theme.font(12)).foregroundStyle(Theme.inkMuted) }
+                if let action { Text(action).font(Theme.font(13, .medium)).foregroundStyle(Theme.ink) }
             }
             Spacer()
         }
@@ -208,20 +229,32 @@ struct AddView: View {
         let notes = mutualOf == nil ? Capture.splitPeople(text) : []
         if notes.count > 1 {
             Task {
-                let made = await AddMany.create(notes, people: people, in: context, aiFor: { AIClient.enabled ? await AIClient.parse($0) : await LocalAI.parseNote($0) })
-                session.saved += made.count; nav.justAdded += made.map(\.id)
-                phase = .doneMany(made); endCover()
+                let (made, merged) = await AddMany.create(notes, people: people, in: context, aiFor: { AIClient.enabled ? await AIClient.parse($0) : await LocalAI.parseNote($0) })
+                let fresh = made.filter { !merged.contains($0.id) }
+                session.saved += fresh.count; nav.justAdded += fresh.map(\.id)
+                phase = .doneMany(made, merged: merged); endCover()
             }
             return
         }
         Task {
             let ai = AIClient.enabled ? await AIClient.parse(text) : await LocalAI.parseNote(text)
             let d = Capture.parsePerson(text, people: people).merged(with: ai)
-            let r = PeopleStore.createPerson(d, note: text, in: context, mutualOf: mutualOf)
-            session.saved += 1; if !r.existed { nav.justAdded.append(r.person.id) }
-            phase = .done(r.person)
-            endCover()
+            let same = PeopleStore.matches(name: d.name, in: context)
+            if same.isEmpty { await finishNew(d, text) } else { phase = .existing(same, d) }
         }
+    }
+
+    private func finishNew(_ d: Draft, _ text: String) async {
+        let p = PeopleStore.createPerson(d, note: text, in: context, mutualOf: mutualOf)
+        session.saved += 1; nav.justAdded.append(p.id)
+        phase = .done(p)
+        endCover()
+    }
+
+    private func addToProfile(_ p: Person, _ d: Draft) {
+        nav.fresh = PeopleStore.addNote(d, note: note, to: p, in: context, mutualOf: mutualOf).id
+        nav.say("Added to \(p.firstName)'s profile")
+        nav.replaceTop(.profile(p.id))
     }
 }
 

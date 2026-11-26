@@ -195,6 +195,7 @@ struct RootView: View {
         .environment(nav)
         .task {
             Seed.loadIfEmpty(context)
+            PeopleStore.repairLinks(in: context)
             if !showOnboarding { maybeCoach(); refreshTip() }
             if BackupReminder.shouldRemind(count: (try? context.fetchCount(FetchDescriptor<Person>())) ?? 0) { nav.say(BackupReminder.text) }
             #if DEBUG

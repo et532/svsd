@@ -6,13 +6,13 @@ import SwiftData
 final class PeopleStoreTests: XCTestCase {
     let note = "Met Sam Rivera at a pickleball meetup, designer at Kiln, loves trail running"
 
-    func make(_ ctx: ModelContext) -> (person: Person, existed: Bool) {
+    func make(_ ctx: ModelContext) -> Person {
         PeopleStore.createPerson(Capture.parsePerson(note, people: []), note: note, in: ctx)
     }
 
     func testSubtitleDropsWhatANewPersonLacks() throws {
         let ctx = ModelContext(try makeContainer())
-        let p = make(ctx).person
+        let p = make(ctx)
         XCTAssertFalse(p.subtitle.contains("Unknown"))
         p.profession = "Unknown"; p.livesNow.city = ""
         p.from.city = "Unknown"; p.met.context = nil; p.met.city = "Unknown"
@@ -25,8 +25,7 @@ final class PeopleStoreTests: XCTestCase {
 
     func testCreatePerson() throws {
         let ctx = ModelContext(try makeContainer())
-        let (p, existed) = make(ctx)
-        XCTAssertFalse(existed)
+        let p = make(ctx)
         XCTAssertEqual(p.name, "Sam Rivera")
         XCTAssertEqual(p.profession, "Designer @ Kiln")
         XCTAssertEqual(p.met.context, "pickleball meetup")
@@ -51,17 +50,74 @@ final class PeopleStoreTests: XCTestCase {
         XCTAssertEqual(sam.moments.map(\.title), ["Met at pickleball meetup"])
     }
 
-    func testSameNameTwiceIsNotDuplicated() throws {
+    /// Changed on purpose (FEATURES-PLAN phase 2A): the store no longer reuses a name, two people may share one.
+    func testSameNameTwiceMakesTwoPeople() throws {
         let ctx = ModelContext(try makeContainer())
         _ = make(ctx)
-        let (_, existed) = make(ctx)
-        XCTAssertTrue(existed)
-        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Person>()), 1)
+        _ = make(ctx)
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Person>()), 2)
+        XCTAssertEqual(PeopleStore.matches(name: "  sam RIVERA ", in: ctx).count, 2)
+    }
+
+    func testMatchesIgnoresCaseAndAccents() throws {
+        let ctx = ModelContext(try makeContainer())
+        let n = "Met José Álvarez at a book club"
+        _ = PeopleStore.createPerson(Capture.parsePerson(n, people: []), note: n, in: ctx)
+        XCTAssertEqual(PeopleStore.matches(name: "jose alvarez", in: ctx).count, 1)
+        XCTAssertEqual(PeopleStore.matches(name: "Jose Alvarez Jr", in: ctx).count, 0)
+        XCTAssertEqual(PeopleStore.matches(name: nil, in: ctx).count, 0)
+    }
+
+    func testAddNoteToExistingKeepsLastContactedAndLinks() throws {
+        let ctx = ModelContext(try makeContainer())
+        let sam = make(ctx)
+        sam.lastContacted = "2026-01-05"
+        let lena = PeopleStore.createPerson(Capture.parsePerson("Met Lena Ortiz at a book club", people: []), note: "Met Lena Ortiz at a book club", in: ctx)
+        let n = "Met Sam Rivera again at the climbing gym. Need to send him the trail map."
+        let d = Capture.parsePerson(n, people: [])
+        let before = sam.moments.count
+        PeopleStore.addNote(d, note: n, to: sam, in: ctx, mutualOf: lena.id)
+        XCTAssertEqual(sam.moments.count, before + 1)
+        XCTAssertEqual(sam.moments.filter(\.firstMeeting).count, 1)
+        XCTAssertEqual(sam.lastContacted, "2026-01-05")
+        XCTAssertNotNil(sam.updatedAt)
+        XCTAssertEqual(sam.knows, [lena.id]); XCTAssertEqual(lena.knows, [sam.id])
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Person>()), 2)
+    }
+
+    func testNoteMutualsAreWrittenBothWays() throws {
+        let ctx = ModelContext(try makeContainer())
+        let sam = make(ctx)
+        let n = "Met Lena Ortiz at a book club, she knows Sam Rivera"
+        let d = Capture.parsePerson(n, people: [sam])
+        XCTAssertEqual(d.knowsIds, [sam.id])
+        let lena = PeopleStore.createPerson(d, note: n, in: ctx)
+        XCTAssertEqual(sam.knows, [lena.id]); XCTAssertEqual(lena.knows, [sam.id])
+    }
+
+    func testRepairMakesLinksTwoWayWithoutStampingAndIsIdempotent() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("repair-\(UUID().uuidString)")
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let b = Bundle(for: PeopleStoreTests.self)
+        for ext in ["", "-wal", "-shm"] {
+            guard let src = b.url(forResource: "fixture.store" + ext, withExtension: nil, subdirectory: "Fixtures") ?? b.url(forResource: "fixture.store" + ext, withExtension: nil) else { continue }
+            try fm.copyItem(at: src, to: dir.appendingPathComponent("fixture.store" + ext))
+        }
+        let ctx = ModelContext(try makeContainer(at: dir.appendingPathComponent("fixture.store")))
+        let stamps = Dictionary(uniqueKeysWithValues: try ctx.fetch(FetchDescriptor<Person>()).map { ($0.id, $0.updatedAt) })
+        XCTAssertGreaterThan(PeopleStore.repairLinks(in: ctx), 0)
+        let byId = Dictionary(uniqueKeysWithValues: try ctx.fetch(FetchDescriptor<Person>()).map { ($0.id, $0) })
+        for p in byId.values { for id in p.knows { XCTAssertTrue(byId[id]?.knows.contains(p.id) ?? true, "\(id) -> \(p.id)") } }
+        XCTAssertTrue(byId["fx-b"]!.knows.contains("fx-a"))
+        XCTAssertEqual(PeopleStore.repairLinks(in: ctx), 0)
+        for p in byId.values { XCTAssertEqual(p.updatedAt, stamps[p.id]!) }
     }
 
     func testAddMoment() throws {
         let ctx = ModelContext(try makeContainer())
-        let (p, _) = make(ctx)
+        let p = make(ctx)
         let m = PeopleStore.addMoment(to: p, note: "Caught up with Sam over coffee. Need to send him the trail map.", in: ctx)
         XCTAssertEqual(m.title, "Caught up with Sam over coffee")
         XCTAssertTrue(p.todos.contains { $0.text == "Need to send him the trail map" })
@@ -72,19 +128,19 @@ final class PeopleStoreTests: XCTestCase {
 
     func testMutualOfLinksBothWays() throws {
         let ctx = ModelContext(try makeContainer())
-        let (sam, _) = make(ctx)
+        let sam = make(ctx)
         let n = "Met Lena Ortiz at a book club"
-        let (lena, _) = PeopleStore.createPerson(Capture.parsePerson(n, people: []), note: n, in: ctx, mutualOf: sam.id)
+        let lena = PeopleStore.createPerson(Capture.parsePerson(n, people: []), note: n, in: ctx, mutualOf: sam.id)
         XCTAssertEqual(lena.knows, [sam.id])
         XCTAssertEqual(sam.knows, [lena.id])
     }
 
     func testDeletePersonTakesTheirThingsAndEveryLinkToThem() throws {
         let ctx = ModelContext(try makeContainer())
-        let (sam, _) = make(ctx)
+        let sam = make(ctx)
         PeopleStore.addMoment(to: sam, note: "Caught up with Sam. Need to send him the map.", in: ctx)
         let noteB = "Met Bea Ortiz at a book club, editor at Kiln"
-        let bea = PeopleStore.createPerson(Capture.parsePerson(noteB, people: []), note: noteB, in: ctx, mutualOf: sam.id).person
+        let bea = PeopleStore.createPerson(Capture.parsePerson(noteB, people: []), note: noteB, in: ctx, mutualOf: sam.id)
         bea.mutualNotes[sam.id] = "from the pickleball meetup"
         XCTAssertEqual(bea.knows, [sam.id]); XCTAssertEqual(sam.knows, [bea.id])
 
@@ -97,7 +153,7 @@ final class PeopleStoreTests: XCTestCase {
 
     func testNewTodoSortsLastEvenWithEarlierId() throws {
         let ctx = ModelContext(try makeContainer())
-        let p = make(ctx).person
+        let p = make(ctx)
         p.addTodo(id: "zzz", text: "second")
         p.addTodo(id: "aaa", text: "third") // id sorts before the others; order must win
         XCTAssertEqual(p.orderedTodos.map(\.text), ["Loves trail running", "second", "third"])
@@ -115,7 +171,7 @@ final class PeopleStoreTests: XCTestCase {
     func testPastMeetingSetsFirstMomentDate() throws {
         let ctx = ModelContext(try makeContainer())
         let n = "Met Sam Rivera three years ago at a pickleball meetup"
-        let p = PeopleStore.createPerson(Capture.parsePerson(n, people: []), note: n, in: ctx).person
+        let p = PeopleStore.createPerson(Capture.parsePerson(n, people: []), note: n, in: ctx)
         let year = Calendar.current.component(.year, from: Date()) - 3
         XCTAssertEqual(p.moments.first(where: \.firstMeeting)?.date, "\(year)")
         XCTAssertEqual(p.lastContacted, Capture.today())
@@ -125,7 +181,7 @@ final class PeopleStoreTests: XCTestCase {
     func testLifeStageShowsOnlyWithoutADate() throws {
         let ctx = ModelContext(try makeContainer())
         let n = "Met Pat Lowe in college, designer at Kiln"
-        let p = PeopleStore.createPerson(Capture.parsePerson(n, people: []), note: n, in: ctx).person
+        let p = PeopleStore.createPerson(Capture.parsePerson(n, people: []), note: n, in: ctx)
         XCTAssertEqual(p.lifeStage, "college")
         XCTAssertEqual(MetDate.label(for: p), "Met in college")
         // sample-style person: college life stage but a dated first moment keeps the date
@@ -133,13 +189,13 @@ final class PeopleStoreTests: XCTestCase {
         p.moments.first(where: \.firstMeeting)?.date = "2014-09-01"
         XCTAssertEqual(MetDate.label(for: p), "Met Sep 2014")
         // plain note: date label
-        let q = make(ctx).person
+        let q = make(ctx)
         XCTAssertEqual(MetDate.label(for: q), MetDate.label(Capture.today(), lifeStage: nil))
     }
 
     func testEveryChangeSetsUpdatedAt() throws {
         let ctx = ModelContext(try makeContainer())
-        let p = make(ctx).person
+        let p = make(ctx)
         XCTAssertNotNil(p.updatedAt)
         func stale() { p.updatedAt = .distantPast }
         stale(); XCTAssertTrue(PeopleStore.addTag("newtag", to: p, in: ctx)); XCTAssertGreaterThan(p.updatedAt!, .distantPast)
@@ -154,9 +210,9 @@ final class PeopleStoreTests: XCTestCase {
 
     func testMutualLinkSetsUpdatedAtOnBoth() throws {
         let ctx = ModelContext(try makeContainer())
-        let a = make(ctx).person
+        let a = make(ctx)
         a.updatedAt = .distantPast
-        let b = PeopleStore.createPerson(Capture.parsePerson("Met Lee Wong at a book club", people: []), note: "Met Lee Wong at a book club", in: ctx, mutualOf: a.id).person
+        let b = PeopleStore.createPerson(Capture.parsePerson("Met Lee Wong at a book club", people: []), note: "Met Lee Wong at a book club", in: ctx, mutualOf: a.id)
         XCTAssertGreaterThan(a.updatedAt!, .distantPast)
         XCTAssertNotNil(b.updatedAt)
     }
