@@ -68,7 +68,7 @@ struct SettingsView: View {
                             if !on { openAI = false } else if Consent.agreed { openAI = true } else { askConsent = true }
                         }))
                 } header: { Text("AI help from OpenAI") } footer: {
-                    Text("Off: everything stays on this phone and Peepl uses its built-in search and templates. On: the notes you add, your search questions with a few facts about candidate people, and message drafts are sent to OpenAI. Names and ids of people are not sent for search, but notes you type can contain names. Nothing is shared with other users.")
+                    Text("Off: everything stays on this phone and Peepl uses its built-in search and templates. On: the notes you add, your search questions with short facts about everyone in your list (job, city, where you met, tags, story and recent moments), and message drafts are sent to OpenAI. Names are not sent as their own field, but stories, moments and notes you type may mention people by name. Nothing is shared with other users.")
                 }
                 Section("Notifications & permissions") {
                     Button("Open iOS Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
@@ -76,7 +76,7 @@ struct SettingsView: View {
                 Section("About") {
                     Button("How Peepl works") { nav.replaying = true; replay = true }
                     LabeledContent("Version", value: version)
-                    Text("Nothing leaves this phone unless you turn on AI help from OpenAI above. Nothing is shared with other users.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Your people stay on this phone unless you turn on AI help from OpenAI above. Voice notes are never sent to OpenAI. They are turned into text by Apple: on this phone when your language supports it, otherwise Apple may process the audio on its servers. Nothing is shared with other users.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .onAppear { if openAI && !Consent.agreed { openAI = false } }
