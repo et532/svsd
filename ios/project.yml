@@ -41,7 +41,11 @@ targets:
   PeeplTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [PeeplTests]
+    sources:
+      - path: PeeplTests
+        excludes: ["Fixtures/**"]
+      - path: PeeplTests/Fixtures
+        type: folder
     dependencies:
       - target: Peepl
     settings:

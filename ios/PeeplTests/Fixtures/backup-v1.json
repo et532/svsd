@@ -1,0 +1,252 @@
+{
+  "counts" : {
+    "moments" : 9,
+    "people" : 3
+  },
+  "exportedAt" : "2026-11-26T17:52:35Z",
+  "nameFixes" : {
+    "jorden" : "Jordan",
+    "jorden lee" : "Jordan Lee"
+  },
+  "people" : [
+    {
+      "alsoContext" : "community",
+      "closeness" : 2,
+      "context" : "family",
+      "from" : {
+        "city" : "Lisbon",
+        "hood" : "Alfama",
+        "lat" : 38.72,
+        "lng" : -9.14
+      },
+      "id" : "fx-c",
+      "knows" : [
+        "fx-a",
+        "fx-b"
+      ],
+      "lastContacted" : "2026-10-05",
+      "lifeStage" : "college",
+      "livesNow" : {
+        "city" : "New York",
+        "hood" : "Dumbo",
+        "lat" : 40.71,
+        "lng" : -74
+      },
+      "met" : {
+        "city" : "Brooklyn",
+        "context" : "Run club",
+        "hood" : "Bed-Stuy",
+        "lat" : 40.68,
+        "lng" : -73.94
+      },
+      "moments" : [
+        {
+          "date" : "2026-09-12",
+          "firstMeeting" : false,
+          "id" : "fx-c-m2",
+          "text" : "Grabbed coffee and talked about marathons.",
+          "title" : "Coffee"
+        },
+        {
+          "date" : "2026-04-02",
+          "firstMeeting" : true,
+          "id" : "fx-c-m1",
+          "seconds" : 42,
+          "text" : "Met Cleo at run club.",
+          "title" : "Met at run club",
+          "transcript" : "Hi, I met Cleo at the run club today."
+        },
+        {
+          "date" : "2026-10-05",
+          "firstMeeting" : false,
+          "id" : "fx-c-m3",
+          "text" : "Dinner at her place.",
+          "title" : "Dinner"
+        }
+      ],
+      "mutualNotes" : {
+        "fx-a" : "Introduced us at a dinner"
+      },
+      "name" : "Cleo Fixture",
+      "profession" : "Designer @ Kiln",
+      "story" : "Cleo Fixture grew up by the sea. Loves trail running.",
+      "tags" : [
+        "running",
+        "design"
+      ],
+      "todos" : [
+        {
+          "done" : false,
+          "id" : "fx-c-t2",
+          "order" : 1,
+          "text" : "Plan a coffee"
+        },
+        {
+          "done" : true,
+          "id" : "fx-c-t1",
+          "order" : 0,
+          "text" : "Send the running route"
+        }
+      ]
+    },
+    {
+      "alsoContext" : "community",
+      "closeness" : 3,
+      "context" : "social",
+      "from" : {
+        "city" : "Lisbon",
+        "hood" : "Alfama",
+        "lat" : 38.72,
+        "lng" : -9.14
+      },
+      "id" : "fx-a",
+      "knows" : [
+        "fx-b"
+      ],
+      "lastContacted" : "2026-10-05",
+      "lifeStage" : "college",
+      "livesNow" : {
+        "city" : "New York",
+        "hood" : "Dumbo",
+        "lat" : 40.71,
+        "lng" : -74
+      },
+      "met" : {
+        "city" : "Brooklyn",
+        "context" : "Run club",
+        "hood" : "Bed-Stuy",
+        "lat" : 40.68,
+        "lng" : -73.94
+      },
+      "moments" : [
+        {
+          "date" : "2026-10-05",
+          "firstMeeting" : false,
+          "id" : "fx-a-m3",
+          "text" : "Dinner at her place.",
+          "title" : "Dinner"
+        },
+        {
+          "date" : "2026-09-12",
+          "firstMeeting" : false,
+          "id" : "fx-a-m2",
+          "text" : "Grabbed coffee and talked about marathons.",
+          "title" : "Coffee"
+        },
+        {
+          "date" : "2026-04-02",
+          "firstMeeting" : true,
+          "id" : "fx-a-m1",
+          "seconds" : 42,
+          "text" : "Met Alice at run club.",
+          "title" : "Met at run club",
+          "transcript" : "Hi, I met Alice at the run club today."
+        }
+      ],
+      "mutualNotes" : {
+        "fx-b" : "Introduced us at a dinner"
+      },
+      "name" : "Alice Fixture",
+      "profession" : "Designer @ Kiln",
+      "story" : "Alice Fixture grew up by the sea. Loves trail running.",
+      "tags" : [
+        "running",
+        "design"
+      ],
+      "todos" : [
+        {
+          "done" : false,
+          "id" : "fx-a-t2",
+          "order" : 1,
+          "text" : "Plan a coffee"
+        },
+        {
+          "done" : true,
+          "id" : "fx-a-t1",
+          "order" : 0,
+          "text" : "Send the running route"
+        }
+      ]
+    },
+    {
+      "alsoContext" : "community",
+      "closeness" : 1,
+      "context" : "work",
+      "from" : {
+        "city" : "Lisbon",
+        "hood" : "Alfama",
+        "lat" : 38.72,
+        "lng" : -9.14
+      },
+      "id" : "fx-b",
+      "knows" : [
+
+      ],
+      "lastContacted" : "2026-10-05",
+      "lifeStage" : "college",
+      "livesNow" : {
+        "city" : "New York",
+        "hood" : "Dumbo",
+        "lat" : 40.71,
+        "lng" : -74
+      },
+      "met" : {
+        "city" : "Brooklyn",
+        "context" : "Run club",
+        "hood" : "Bed-Stuy",
+        "lat" : 40.68,
+        "lng" : -73.94
+      },
+      "moments" : [
+        {
+          "date" : "2026-04-02",
+          "firstMeeting" : true,
+          "id" : "fx-b-m1",
+          "seconds" : 42,
+          "text" : "Met Bob at run club.",
+          "title" : "Met at run club",
+          "transcript" : "Hi, I met Bob at the run club today."
+        },
+        {
+          "date" : "2026-10-05",
+          "firstMeeting" : false,
+          "id" : "fx-b-m3",
+          "text" : "Dinner at her place.",
+          "title" : "Dinner"
+        },
+        {
+          "date" : "2026-09-12",
+          "firstMeeting" : false,
+          "id" : "fx-b-m2",
+          "text" : "Grabbed coffee and talked about marathons.",
+          "title" : "Coffee"
+        }
+      ],
+      "mutualNotes" : {
+        "none" : "Introduced us at a dinner"
+      },
+      "name" : "Bob Fixture",
+      "profession" : "Designer @ Kiln",
+      "story" : "Bob Fixture grew up by the sea. Loves trail running.",
+      "tags" : [
+        "running",
+        "design"
+      ],
+      "todos" : [
+        {
+          "done" : false,
+          "id" : "fx-b-t2",
+          "order" : 1,
+          "text" : "Plan a coffee"
+        },
+        {
+          "done" : true,
+          "id" : "fx-b-t1",
+          "order" : 0,
+          "text" : "Send the running route"
+        }
+      ]
+    }
+  ],
+  "version" : 1
+}
