@@ -56,19 +56,39 @@ struct PeopleFilter: Equatable { var ids: [String]; var label: String }
         showFilter?.ids.removeAll { $0 == id }
         if showFilter?.ids.isEmpty == true { showFilter = nil }
     }
-    func say(_ text: String) {
+    /// Set while the toast offers Undo; tapping it runs this.
+    var undo: (() -> Void)?
+    /// The delete whose Undo toast is showing: hidden already, really deleted by `commitPending`.
+    private var pending: (commit: () -> Void, restore: () -> Void)?
+    /// Test hook; nil = 5 s (10 s with VoiceOver on).
+    var toastDuration: Duration?
+
+    func say(_ text: String, undo: (() -> Void)? = nil) {
+        commitPending() // a new toast replaces the old one, so the old delete is over
         toast = text
+        self.undo = undo
         toastTask?.cancel()
+        let d = toastDuration ?? (undo == nil ? .seconds(2) : .seconds(UIAccessibility.isVoiceOverRunning ? 10 : 5))
         toastTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(2))
-            if !Task.isCancelled { self?.toast = nil }
+            try? await Task.sleep(for: d)
+            if !Task.isCancelled { self?.toast = nil; self?.undo = nil; self?.commitPending() }
         }
     }
+    /// `hide` makes the UI skip the item (nothing is removed yet); `commit` really deletes it when the toast ends, another delete starts
+    /// or the app goes to background; `restore` unhides it. If the app is killed first the item is still stored, so it comes back.
+    func deleteWithUndo(label: String, hide: () -> Void, commit: @escaping () -> Void, restore: @escaping () -> Void) {
+        commitPending()
+        hide()
+        say(label, undo: { [weak self] in self?.pending = nil; self?.toast = nil; self?.undo = nil; self?.toastTask?.cancel(); restore() })
+        pending = (commit, restore)
+    }
+    func commitPending() { let p = pending; pending = nil; p?.commit() }
 }
 
 struct RootView: View {
     @Environment(\.modelContext) private var context
     @State private var nav = Nav()
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduce
     private var depth: CGFloat { nav.layers.last?.isProfile == true ? 1 - nav.dragProgress : 0 }
 
@@ -155,6 +175,10 @@ struct RootView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(hex: "d6f23c")).symbolEffect(.bounce, value: toast)
                         Text(toast).foregroundStyle(.white).contentTransition(.opacity)
+                        if let undo = nav.undo {
+                            Button("Undo", action: undo).font(Theme.font(15, .semibold)).foregroundStyle(Color(hex: "d6f23c"))
+                                .padding(.leading, 6).accessibilityIdentifier("UndoButton").accessibilityLabel("Undo \(toast)")
+                        }
                     }
                     .font(Theme.font(15, .medium))
                     .padding(.horizontal, 18).padding(.vertical, 12)
@@ -193,6 +217,7 @@ struct RootView: View {
         .sensoryFeedback(.impact(weight: .light), trigger: nav.layers.count)
         .sensoryFeedback(.success, trigger: nav.toast) { _, new in new != nil }
         .environment(nav)
+        .onChange(of: scenePhase) { if scenePhase != .active { nav.commitPending() } }
         .task {
             Seed.loadIfEmpty(context)
             PeopleStore.repairLinks(in: context)
