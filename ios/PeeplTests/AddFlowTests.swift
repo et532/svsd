@@ -32,7 +32,7 @@ final class AddFlowTests: XCTestCase {
     }
     @MainActor func testSeveralPersonNoteAddsToExistingProfile() async throws {
         let ctx = ModelContext(try makeContainer())
-        let maya = PeopleStore.createPerson(Capture.parsePerson("Met Maya Chen at a run club", people: []), note: "Met Maya Chen at a run club", in: ctx).person
+        let maya = PeopleStore.createPerson(Capture.parsePerson("Met Maya Chen at a run club", people: []), note: "Met Maya Chen at a run club", in: ctx)
         maya.lastContacted = "2026-01-05"
         let moments = maya.moments.count
         let notes = Capture.splitPeople("Dinner with Maya Chen and Theo Park. Maya is a designer at Kiln. Met at dinner.")

@@ -10,9 +10,8 @@ enum PeopleStore {
     }
 
     /// Always makes a new person (two people may share a name; AddView asks first via `matches`). Mutuals are written both ways.
-    /// `existed` is kept for callers and is always false.
     @discardableResult
-    static func createPerson(_ draft: Draft, note: String, in context: ModelContext, mutualOf: String? = nil) -> (person: Person, existed: Bool) {
+    static func createPerson(_ draft: Draft, note: String, in context: ModelContext, mutualOf: String? = nil) -> Person {
         let all = (try? context.fetch(FetchDescriptor<Person>())) ?? []
         let name = draft.name?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? "New person"
         let taken = Set(all.map(\.id))
@@ -38,7 +37,7 @@ enum PeopleStore {
         let mutuals = draft.knowsIds + (mutualOf.map { [$0] } ?? [])
         for other in all where mutuals.contains(other.id) { link(person, other) }
         try? context.save()
-        return (person, false)
+        return person
     }
 
     /// A note about someone you already have: it becomes a moment (plus any to-do) and, from a profile's mutual Add, a link.

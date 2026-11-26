@@ -16,7 +16,7 @@ enum AddMany {
             let d = Capture.parsePerson(n.text, people: people).merged(with: await aiFor(n.text))
             if let old = PeopleStore.matches(name: d.name, in: context).first {
                 PeopleStore.addNote(d, note: n.text, to: old, in: context); merged.insert(old.id); made.append(old)
-            } else { made.append(PeopleStore.createPerson(d, note: n.text, in: context).person) }
+            } else { made.append(PeopleStore.createPerson(d, note: n.text, in: context)) }
         }
         for p in made { for q in made { PeopleStore.link(p, q) } }
         try? context.save()
@@ -136,6 +136,9 @@ struct AddView: View {
                 .animation(Motion.animation(Motion.smooth, reduce: reduce), value: phaseKey)
             }
         }
+        .onChange(of: phaseKey) { _, k in // a chooser needs the whole screen: drop the keyboard so the last button is visible
+            if k == 1 || k == 5 { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+        }
         .sensoryFeedback(.success, trigger: phaseKey) { _, new in new >= 3 && new != 5 } // the result card landed
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
@@ -193,7 +196,8 @@ struct AddView: View {
             Avatar(id: p.id, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(p.name).font(Theme.font(16, .medium)).foregroundStyle(Theme.ink)
-                Text("Last updated \(monthYear(p.lastContacted))").font(Theme.font(13)).foregroundStyle(Theme.inkMuted)
+                Text(p.subtitle.isEmpty ? "Last updated \(monthYear(p.lastContacted))" : p.subtitle).font(Theme.font(13)).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                if !p.subtitle.isEmpty { Text("Last updated \(monthYear(p.lastContacted))").font(Theme.font(12)).foregroundStyle(Theme.inkMuted) }
                 if let action { Text(action).font(Theme.font(13, .medium)).foregroundStyle(Theme.ink) }
             }
             Spacer()
@@ -240,7 +244,7 @@ struct AddView: View {
     }
 
     private func finishNew(_ d: Draft, _ text: String) async {
-        let p = PeopleStore.createPerson(d, note: text, in: context, mutualOf: mutualOf).person
+        let p = PeopleStore.createPerson(d, note: text, in: context, mutualOf: mutualOf)
         session.saved += 1; nav.justAdded.append(p.id)
         phase = .done(p)
         endCover()
