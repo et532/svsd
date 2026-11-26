@@ -13,7 +13,9 @@ struct FindView: View {
     @State private var asked: Asked?
     @State private var seq = 0 // only the latest question may show its answer
 
-    private struct Asked { var text: String; var result: AskResult }
+    private struct Asked { var text: String; var query: String; var result: AskResult }
+    /// What a result card shows; when an edit changes it, the answer behind an open profile is asked again (it holds copies).
+    private var shown: [String] { people.flatMap { [$0.id, $0.name, $0.profession, $0.livesNow.city, $0.story] } }
     private static let minThink = Duration.milliseconds(450)
     /// The Occasion card follows step 7's first pick (ONBOARDING.md 3.7); its query is answerable offline.
     private var ways: [(String, String, String, String)] {
@@ -65,6 +67,9 @@ struct FindView: View {
         }
         .safeAreaInset(edge: .bottom) {
             Composer(placeholder: "Ask me about people", autofocus: preset == nil, onSend: { ask($0) }, startVoice: voice).padding(.horizontal, 16).padding(.bottom, 8)
+        }
+        .onChange(of: shown) { // an edit behind this screen: ask again so the cards show the new text
+            if pending == nil, let a = asked, case .people = a.result { ask(a.text, query: a.query) }
         }
         .task { if let q = preset, asked == nil, pending == nil { ask(q) } }
     }
@@ -134,14 +139,14 @@ struct FindView: View {
             try? await Task.sleep(for: Self.minThink) // a very quick answer is held for a beat so it doesn't flash
             let result = await found
             guard mine == seq else { return }
-            withAnimation(Motion.animation(Motion.smooth, reduce: reduce)) { pending = nil; asked = Asked(text: text, result: result) }
+            withAnimation(Motion.animation(Motion.smooth, reduce: reduce)) { pending = nil; asked = Asked(text: text, query: asking, result: result) }
             // On-device model: swap in its order and wording when (and only if) it answers; the answer above never waits for it.
             if !AIClient.enabled, LocalAI.isAvailable, case .people = result {
                 Task.detached {
                     guard let up = await LocalAI.upgrade(question: asking, instant: result, people: infos, embedder: Embedders.current) else { return }
                     await MainActor.run {
                         guard mine == seq else { return }
-                        withAnimation(Motion.animation(Motion.smooth, reduce: reduce)) { asked = Asked(text: text, result: up) }
+                        withAnimation(Motion.animation(Motion.smooth, reduce: reduce)) { asked = Asked(text: text, query: asking, result: up) }
                     }
                 }
             }

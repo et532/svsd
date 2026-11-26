@@ -1,0 +1,35 @@
+import XCTest
+
+/// M3 profile menu: Edit updates the profile, list and mindmap. (Written, not yet run: waiting for the UI slot.)
+final class EditPersonUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    func shot(_ app: XCUIApplication, _ name: String) {
+        if let dir = ProcessInfo.processInfo.environment["PEEPL_SHOT_DIR"] { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/\(name).png")) }
+    }
+
+    func testEditPerson() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-PeeplInMemory", "YES", "-PeeplSkipOnboarding", "YES", "-PeeplAPIBase", "http://127.0.0.1:9", "-findQuery", "open Jordan Lee"]
+        app.launch()
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 30))
+        app.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["EditPerson"].waitForExistence(timeout: 5))
+        shot(app, "m3-profile-menu")
+        app.buttons["EditPerson"].tap()
+        let name = app.textFields["EditName"]; XCTAssertTrue(name.waitForExistence(timeout: 5))
+        shot(app, "m3-edit-person")
+        // Cancel with changes asks first
+        name.tap(); name.typeText("x")
+        app.buttons["EditCancel"].tap()
+        XCTAssertTrue(app.buttons["Keep editing"].waitForExistence(timeout: 5))
+        app.buttons["Keep editing"].tap()
+        name.press(forDuration: 1); if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+        name.typeText("Jordan Leigh")
+        app.buttons["EditSave"].tap()
+        XCTAssertTrue(app.staticTexts["Jordan Leigh"].firstMatch.waitForExistence(timeout: 10), "the profile shows the new name")
+        app.buttons["More"].tap(); app.buttons["DeletePerson"].tap()
+        XCTAssertTrue(app.sheets.buttons["Delete person"].waitForExistence(timeout: 5))
+        shot(app, "m3-delete-confirm")
+    }
+}

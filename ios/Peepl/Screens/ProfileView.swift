@@ -13,6 +13,7 @@ struct ProfileView: View {
     @State private var addingTag = false
     @State private var addingTodo = false
     @State private var confirmDelete = false
+    @State private var editing = false
     @State private var deleted = false
     @State private var newMoment: String?
     @State private var addBounce = 0
@@ -86,6 +87,7 @@ struct ProfileView: View {
         .onAppear {
             if let f = nav.fresh, person.moments.contains(where: { $0.id == f }) { openMoment = f; nav.fresh = nil }
         }
+        .sheet(isPresented: $editing) { EditPersonView(person: person) }
         .sensoryFeedback(.warning, trigger: deleted)
         // Delete only once the profile is off screen: it is still drawn while it slides away, and reading a deleted person traps.
         .onDisappear { if deleted { PeopleStore.delete([person], in: context) } }
@@ -173,7 +175,12 @@ struct ProfileView: View {
         return HStack {
             iconButton("chevron.left", label: "Back", id: nil, glass: 1 - p) { nav.pop() }
             Spacer()
-            iconButton("trash", label: "Delete person", id: "More", glass: 1 - p, tint: Color(hex: "d62839")) { confirmDelete = true }
+            Menu {
+                Button { editing = true } label: { Label("Edit", systemImage: "pencil") }.accessibilityIdentifier("EditPerson")
+                // Merge arrives with M5
+                Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }.accessibilityIdentifier("DeletePerson")
+            } label: { iconLabel("ellipsis", glass: 1 - p) }
+            .accessibilityLabel("More").accessibilityIdentifier("More")
         }
         .padding(.horizontal, 12)
         .frame(height: HeroPin.bar)
@@ -182,13 +189,15 @@ struct ProfileView: View {
 
     /// Pastel circle behind the icon on the expanded banner (`glass` 1), plain icon once the bar has collapsed (0).
     private func iconButton(_ icon: String, label: String, id: String?, glass: CGFloat, tint: Color = Theme.ink, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon).font(Theme.font(18, .semibold))
-                .foregroundStyle(tint.mix(with: .white, by: 1 - glass)) // dark on the pastel circle, white once it is gone
-                .frame(width: 44, height: 44).contentShape(.rect)
-                .background { Circle().fill(Color(hex: "faf7ff").opacity(0.94)).opacity(glass) }
-        }
+        Button(action: action) { iconLabel(icon, glass: glass, tint: tint) }
         .buttonStyle(PressStyle(scale: 0.92)).accessibilityLabel(label).accessibilityIdentifier(id ?? label)
+    }
+
+    private func iconLabel(_ icon: String, glass: CGFloat, tint: Color = Theme.ink) -> some View {
+        Image(systemName: icon).font(Theme.font(18, .semibold))
+            .foregroundStyle(tint.mix(with: .white, by: 1 - glass)) // dark on the pastel circle, white once it is gone
+            .frame(width: 44, height: 44).contentShape(.rect)
+            .background { Circle().fill(Color(hex: "faf7ff").opacity(0.94)).opacity(glass) }
     }
 
     private func chip(_ t: String, ghost: Bool = false) -> some View { ProfileChip(text: t, ghost: ghost) }
