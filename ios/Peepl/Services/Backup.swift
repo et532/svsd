@@ -119,12 +119,14 @@ struct BackupFile: Codable {
                 }
                 if mode == .replace { Self.fill(p, from: d, removed: d.removedItemIds ?? [], context: context); r.updated += 1; continue }
                 var removed = p.removedItemIds
-                for id in d.removedItemIds ?? [] where !removed.contains(id) { removed.append(id) }
+                // Merge never deletes from the phone, so ids of items the phone still holds are not adopted
+                let held = Set(p.moments.map(\.id)).union(p.todos.map(\.id)).union(p.keyDates.map(\.id))
+                for id in d.removedItemIds ?? [] where !removed.contains(id) && !held.contains(id) { removed.append(id) }
                 if Self.fileIsNewer(d, than: p) { Self.fill(p, from: d, removed: removed, context: context); r.updated += 1; continue }
                 let skip = Set(removed).union(p.moments.map(\.id)).union(p.todos.map(\.id)).union(p.keyDates.map(\.id))
                 let m = d.moments.filter { !skip.contains($0.id) }, t = d.todos.filter { !skip.contains($0.id) }, k = (d.keyDates ?? []).filter { !skip.contains($0.id) }
                 for x in m { p.moments.append(Self.moment(x)) }
-                for x in t { p.addTodo(id: x.id, text: x.text) }
+                for x in t { p.todos.append(Todo(id: x.id, text: x.text, done: x.done, order: (p.todos.map(\.order).max() ?? -1) + 1)) }
                 for x in k { p.keyDates.append(Self.keyDate(x)) }
                 if removed != p.removedItemIds { p.removedItemIds = removed }
                 if !m.isEmpty || !t.isEmpty || !k.isEmpty { r.updated += 1 }

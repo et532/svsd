@@ -181,6 +181,29 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(try all(ctx4)[0].updatedAt, t0)
     }
 
+    func testMergeKeepsHeldItemsListedRemovedInFile() throws {
+        let src = ModelContext(try makeContainer()); let s = add(src, "p", moments: 2); s.removedItemIds = ["p-m1"]
+        s.updatedAt = Date(timeIntervalSince1970: 1_790_000_000); try src.save()
+        let f = try fileOf(src)
+        let ctx = ModelContext(try makeContainer()); let p = add(ctx, "p", moments: 2); p.updatedAt = s.updatedAt!.addingTimeInterval(60); try ctx.save()
+        try f.restore(into: ctx, mode: .merge)
+        var r = try all(ctx)[0]
+        XCTAssertTrue(r.moments.contains { $0.id == "p-m1" }); XCTAssertFalse(r.removedItemIds.contains("p-m1"))
+        try f.restore(into: ctx, mode: .merge)
+        r = try all(ctx)[0]
+        XCTAssertTrue(r.moments.contains { $0.id == "p-m1" }); XCTAssertFalse(r.removedItemIds.contains("p-m1"))
+    }
+
+    func testPhoneWinsKeepsFileTodoDoneState() throws {
+        let t0 = Date(timeIntervalSince1970: 1_790_000_000)
+        let src = ModelContext(try makeContainer()); let s = add(src, "p"); s.updatedAt = t0
+        s.addTodo(id: "p-t2", text: "third"); s.todos.first { $0.id == "p-t2" }?.done = true; try src.save()
+        let f = try fileOf(src)
+        let ctx = ModelContext(try makeContainer()); let p = add(ctx, "p"); p.updatedAt = t0.addingTimeInterval(60); try ctx.save()
+        try f.restore(into: ctx, mode: .merge)
+        XCTAssertEqual(try all(ctx)[0].todos.first { $0.id == "p-t2" }?.done, true)
+    }
+
     func testRemovedItemsStayRemovedOnMerge() throws {
         let t0 = Date(timeIntervalSince1970: 1_790_000_000)
         let src = ModelContext(try makeContainer()); let s = add(src, "p", moments: 2)
