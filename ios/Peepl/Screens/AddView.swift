@@ -54,6 +54,7 @@ struct AddView: View {
     private var note: String { get { session.note } nonmutating set { session.note = newValue } }
     private var ticked: Set<CoverRow> { get { session.ticked } nonmutating set { session.ticked = newValue } }
     @State private var showCover = !UserDefaults.standard.bool(forKey: OnboardingState.firstAddKey)
+    @State private var composerKey = 0 // a new key remounts the composer, which autofocuses: the keyboard comes back after Add another
     @State private var tickTask: Task<Void, Never>?
     @Namespace private var ns
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -144,7 +145,7 @@ struct AddView: View {
             VStack(spacing: 8) {
                 if showCover, case .idle = phase { CoverChecklist(ticked: ticked).transition(.opacity) }
                 Composer(placeholder: MeetWhere.saved().first?.addPlaceholder ?? MeetWhere.defaultPlaceholder, autofocus: true, onSend: send, people: people,
-                         primer: true, onText: coverText)
+                         primer: true, onText: coverText).id(composerKey)
             }
             .padding(.horizontal, 16).padding(.bottom, 8)
         }
@@ -157,7 +158,7 @@ struct AddView: View {
     /// Primary "Add another" (back to a fresh note, the composer keeps the keyboard up) and a quiet "Open profile".
     private func afterSave(open id: String) -> some View {
         VStack(spacing: 4) {
-            Button { withAnimation(Motion.animation(Motion.easeFast, reduce: reduce)) { session.another(); phase = .idle } } label: {
+            Button { withAnimation(Motion.animation(Motion.easeFast, reduce: reduce)) { session.another(); composerKey += 1; phase = .idle } } label: {
                 Text("Add another").font(Theme.font(16, .medium)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 52).background(Theme.night, in: .capsule)
             }.buttonStyle(PressStyle(scale: 0.97)).accessibilityIdentifier("addAnother")

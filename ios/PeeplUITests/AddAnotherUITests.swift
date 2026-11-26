@@ -57,7 +57,7 @@ final class AddAnotherUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["2 added"].waitForExistence(timeout: 30))
         app.buttons["addAnother"].tap()
 
-        field.tap(); field.typeText("Met Sam Rivera at a pottery class.")
+        field.typeText("Met Sam Rivera at a pottery class.")
         app.buttons["Send"].tap()
         XCTAssertTrue(app.buttons["addToProfile"].firstMatch.waitForExistence(timeout: 30))
         XCTAssertEqual(app.buttons.matching(identifier: "addToProfile").count, 2, "a card for each Sam")
