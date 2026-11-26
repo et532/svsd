@@ -1,6 +1,6 @@
 # Peepl iOS: data safety and everyday features
 
-Written 2026-11-26 from the code on `main`. **Status: proposed; Phase 0 done 2026-11-26, rest not built.** Covers batches 1 and 2.
+Written 2026-11-26 from the code on `main`. **Status: proposed; Phase 0 and Phase 1 done 2026-11-26, rest not built.** Covers batches 1 and 2.
 
 ## 1. Scope
 
