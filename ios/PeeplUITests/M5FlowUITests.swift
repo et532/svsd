@@ -156,9 +156,12 @@ final class M5FlowUITests: XCTestCase {
         let intro = app.buttons["Draft intro"].firstMatch
         XCTAssertTrue(intro.waitForExistence(timeout: 60))
         intro.tap()
-        XCTAssertTrue(app.buttons["Copy Text"].waitForExistence(timeout: 20))
-        sleep(1) // the draft is written (the template: nothing answers at the AI address)
-        app.buttons["Copy Text"].tap()
+        let copy = app.buttons["Copy Text"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 20))
+        // Copy Text is disabled while the draft is being written (the on-device model can take several seconds); a tap then does nothing.
+        let enabled = NSPredicate(format: "isEnabled == true")
+        wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: copy)], timeout: 60)
+        copy.tap()
         XCTAssertTrue(has(app, "Draft for Ana ready"))
         openProfile(app, "Jordan Lee")
         XCTAssertEqual(app.buttons["Intro to someone in hardware"].value as? String, "Done")
