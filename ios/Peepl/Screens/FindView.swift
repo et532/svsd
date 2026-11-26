@@ -160,9 +160,9 @@ struct FindView: View {
 
     /// Copying or sharing a draft counts as sending it: tick off the follow-up it answers.
     private func sent(_ action: Action) {
-        if let c = action.closes, let todo = people.first(where: { $0.id == c.personId })?.todos.first(where: { $0.id == c.todoId }) {
-            todo.done = true
-            try? context.save()
+        if let c = action.closes, let owner = people.first(where: { $0.id == c.personId }),
+           let todo = owner.todos.first(where: { $0.id == c.todoId }) {
+            PeopleStore.setTodo(todo, of: owner, done: true, in: context)
         }
         nav.say("Draft for \(action.to.split(separator: " ").first.map(String.init) ?? action.to) ready")
     }

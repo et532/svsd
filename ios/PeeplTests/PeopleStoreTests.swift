@@ -136,4 +136,28 @@ final class PeopleStoreTests: XCTestCase {
         let q = make(ctx).person
         XCTAssertEqual(MetDate.label(for: q), MetDate.label(Capture.today(), lifeStage: nil))
     }
+
+    func testEveryChangeSetsUpdatedAt() throws {
+        let ctx = ModelContext(try makeContainer())
+        let p = make(ctx).person
+        XCTAssertNotNil(p.updatedAt)
+        func stale() { p.updatedAt = .distantPast }
+        stale(); XCTAssertTrue(PeopleStore.addTag("newtag", to: p, in: ctx)); XCTAssertGreaterThan(p.updatedAt!, .distantPast)
+        stale(); XCTAssertFalse(PeopleStore.addTag("newtag", to: p, in: ctx)); XCTAssertEqual(p.updatedAt, .distantPast)
+        stale(); PeopleStore.addTodo("Send intro", to: p, in: ctx); XCTAssertGreaterThan(p.updatedAt!, .distantPast)
+        let t = p.todos.first { $0.text == "Send intro" }!
+        stale(); PeopleStore.setTodo(t, of: p, done: true, in: ctx); XCTAssertTrue(t.done); XCTAssertGreaterThan(p.updatedAt!, .distantPast)
+        stale(); PeopleStore.setCloseness(2, of: p, in: ctx); XCTAssertEqual(p.closeness, 2); XCTAssertGreaterThan(p.updatedAt!, .distantPast)
+        stale(); PeopleStore.addMoment(to: p, note: "Grabbed coffee", in: ctx); XCTAssertGreaterThan(p.updatedAt!, .distantPast)
+        stale(); PeopleStore.talkedToday(p, in: ctx); XCTAssertGreaterThan(p.updatedAt!, .distantPast)
+    }
+
+    func testMutualLinkSetsUpdatedAtOnBoth() throws {
+        let ctx = ModelContext(try makeContainer())
+        let a = make(ctx).person
+        a.updatedAt = .distantPast
+        let b = PeopleStore.createPerson(Capture.parsePerson("Met Lee Wong at a book club", people: []), note: "Met Lee Wong at a book club", in: ctx, mutualOf: a.id).person
+        XCTAssertGreaterThan(a.updatedAt!, .distantPast)
+        XCTAssertNotNil(b.updatedAt)
+    }
 }
