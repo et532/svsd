@@ -21,6 +21,8 @@ struct ProfileView: View {
     @State private var editingTodo: Todo?
     @State private var todoText = ""
     @State private var addBounce = 0
+    @State private var addMutualChoice = false
+    @State private var pickingMutual = false
     @State private var snoozed = Nudges.load()
     @Environment(\.accessibilityReduceMotion) private var reduce
 
@@ -31,7 +33,7 @@ struct ProfileView: View {
 
     private var blob: Blob { Blobs.blob(for: person.id) }
     private var moments: [Moment] { person.moments.filter { !hidden.contains($0.id) }.sorted { $0.date > $1.date } }
-    private var mutuals: [Person] { person.knows.compactMap { id in everyone.first { $0.id == id } } }
+    private var mutuals: [Person] { person.knows.filter { !hidden.contains("mutual:" + $0) }.compactMap { id in everyone.first { $0.id == id } } }
     private var metDate: String {
         MetDate.label(for: person)
     }
@@ -92,6 +94,13 @@ struct ProfileView: View {
             if let f = nav.fresh, person.moments.contains(where: { $0.id == f }) { openMoment = f; nav.fresh = nil }
         }
         .sheet(isPresented: $editing) { EditPersonView(person: person) }
+        .sheet(isPresented: $pickingMutual) {
+            MutualPickerView(person: person, everyone: everyone) { PeopleStore.linkMutual(person, $0, in: context) }
+        }
+        .confirmationDialog("Add a mutual", isPresented: $addMutualChoice, titleVisibility: .visible) {
+            Button("Someone new") { nav.push(.add(mutualOf: person.id)) }.accessibilityIdentifier("MutualNew")
+            Button("Someone you know") { pickingMutual = true }.accessibilityIdentifier("MutualKnown")
+        }
         .sheet(item: $editingMoment) { MomentEditView(moment: $0, person: person) }
         .alert("Edit to-do", isPresented: Binding(get: { editingTodo != nil }, set: { if !$0 { editingTodo = nil } })) {
             TextField("To-do", text: $todoText).accessibilityIdentifier("TodoEditField")
@@ -324,7 +333,7 @@ struct ProfileView: View {
             }
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 16) {
-                    Button { addBounce += 1; nav.push(.add(mutualOf: person.id)) } label: {
+                    Button { addBounce += 1; addMutualChoice = true } label: {
                         VStack(spacing: 4) {
                             Image(systemName: "plus").font(Theme.font(18)).foregroundStyle(Theme.inkMuted).symbolEffect(.bounce, value: reduce ? 0 : addBounce).frame(width: 48, height: 48)
                                 .overlay(Circle().stroke(Theme.inkMuted.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
@@ -344,6 +353,11 @@ struct ProfileView: View {
                             }
                         }
                         .buttonStyle(PressStyle(scale: 0.92)).accessibilityLabel(m.name)
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                removeWithUndo("mutual:" + m.id, label: "Mutual removed") { PeopleStore.unlinkMutual(person, m, in: context) }
+                            } label: { Label("Remove", systemImage: "trash") }.accessibilityIdentifier("MutualRemove")
+                        }
                     }
                 }
                 .padding(.vertical, 2)
