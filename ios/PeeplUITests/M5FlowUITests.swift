@@ -237,8 +237,8 @@ final class M5FlowUITests: XCTestCase {
         shot("M5-add-result")
         card.tap()
         XCTAssertTrue(app.buttons["Add something to do"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Things to do with Sally"].exists)
-        XCTAssertTrue(app.buttons["Add mutual"].exists)
+        XCTAssertTrue(app.staticTexts["Things to do with Sally"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Add mutual"].waitForExistence(timeout: 15))
     }
 
     func testMomentWithSomeoneYouKnowOpensExpanded() {

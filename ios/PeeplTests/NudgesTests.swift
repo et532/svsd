@@ -103,4 +103,66 @@ final class NudgesTests: XCTestCase {
         all[all.firstIndex { $0.id == first }!].remindEveryDays = 0
         XCTAssertFalse(ids().contains(first))
     }
+
+    func dayAgo(_ n: Int) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Calendar.current.date(byAdding: .day, value: -n, to: Date())!)
+    }
+
+    // M4-1: a moment's date moves lastContacted forward only.
+    func addMoment(_ last: String, _ note: String) throws -> (Person, Moment) {
+        let ctx = ModelContext(try makeContainer())
+        let p = person("dm", closeness: 1, days: 0, last: last); ctx.insert(p)
+        Nudges.snooze("dm")
+        return (p, PeopleStore.addMoment(to: p, note: note, in: ctx))
+    }
+
+    func testPastMomentKeepsLastContactedAndSnooze() throws {
+        Nudges.clearSnooze("dm")
+        let (p, m) = try addMoment(Capture.today(), "Had coffee yesterday.")
+        XCTAssertEqual(m.date, dayAgo(1)); XCTAssertEqual(p.lastContacted, Capture.today())
+        XCTAssertNotNil(Nudges.load()["dm"], "nothing moved, so the snooze stays")
+        Nudges.clearSnooze("dm")
+    }
+
+    func testNewerMomentMovesAndClears() throws {
+        Nudges.clearSnooze("dm")
+        let (p, m) = try addMoment(dayAgo(10), "Had coffee yesterday.")
+        XCTAssertEqual(p.lastContacted, dayAgo(1)); XCTAssertEqual(m.date, dayAgo(1))
+        XCTAssertNil(Nudges.load()["dm"])
+        let (q, n) = try addMoment(dayAgo(10), "Caught up over lunch.")
+        XCTAssertEqual(n.date, Capture.today()); XCTAssertEqual(q.lastContacted, Capture.today())
+        Nudges.clearSnooze("dm")
+    }
+
+    func testOlderMomentThanLastContactNoChange() throws {
+        Nudges.clearSnooze("dm")
+        let (p, m) = try addMoment(dayAgo(2), "Had coffee 3 weeks ago.")
+        XCTAssertEqual(m.date, dayAgo(21)); XCTAssertEqual(p.lastContacted, dayAgo(2))
+        XCTAssertNotNil(Nudges.load()["dm"])
+        Nudges.clearSnooze("dm")
+    }
+
+    func testSavedToastLabel() {
+        XCTAssertEqual(PeopleStore.savedToast(Moment(id: "a", date: Capture.today(), title: "x")), "New moment saved")
+        XCTAssertEqual(PeopleStore.savedToast(Moment(id: "b", date: dayAgo(1), title: "x")), "New moment saved for yesterday")
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "MMM d"
+        let d9 = Calendar.current.date(byAdding: .day, value: -9, to: Date())!
+        if Calendar.current.isDate(d9, equalTo: Date(), toGranularity: .year) {
+            XCTAssertEqual(PeopleStore.savedToast(Moment(id: "c", date: dayAgo(9), title: "x")), "New moment saved for " + f.string(from: d9))
+        }
+        XCTAssertEqual(PeopleStore.savedToast(Moment(id: "d", date: "2025-11-03", title: "x")), "New moment saved for Nov 3, 2025")
+    }
+
+    func testTripOverdueSkipsNever() {
+        var all = PersonInfo.sample()
+        let now = ISO8601DateFormatter().date(from: "2026-11-16T12:00:00Z")!
+        func via() -> [String?] {
+            guard case .people(let a) = Ask.interpret("I’m traveling to SF next month. Who can I grab a coffee with?", people: all, now: now) else { return [] }
+            return a.matches.map(\.via)
+        }
+        XCTAssertTrue(via().contains("Overdue to catch up"), "fixture has an overdue Bay person")
+        for i in all.indices { all[i].remindEveryDays = 0 }
+        XCTAssertFalse(via().contains("Overdue to catch up"))
+    }
 }

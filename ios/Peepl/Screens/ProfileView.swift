@@ -79,8 +79,8 @@ struct ProfileView: View {
                         let m = PeopleStore.addMoment(to: person, note: text, in: context)
                         openMoment = m.id
                         newMoment = m.id
+                        nav.say(PeopleStore.savedToast(m))
                     }
-                    nav.say("New moment saved")
                 }, people: everyone)
                 .padding(.horizontal, 16).padding(.bottom, 8)
                 .background(alignment: .bottom) {
