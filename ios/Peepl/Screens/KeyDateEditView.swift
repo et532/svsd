@@ -62,6 +62,7 @@ struct KeyDateEditView: View {
                     .padding(.horizontal, 14).padding(.vertical, 8).glass(16)
                 }
                 .padding(20)
+                .tint(Theme.ink) // pickers and the toggle use the app's ink, not system blue
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.bg.ignoresSafeArea())
