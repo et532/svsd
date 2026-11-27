@@ -381,6 +381,30 @@ extension Capture {
         let df = DateFormatter(); df.locale = Locale(identifier: "en_US_POSIX"); df.dateFormat = f; return df.string(from: d)
     }
 
+    /// "yyyy-MM-dd" for a past day named in the note's FIRST sentence ("yesterday", "3 weeks ago", "last Tuesday"), or nil. Never in the future.
+    static func parseMomentDate(_ text: String, today: Date) -> String? {
+        guard let s = text.components(separatedBy: CharacterSet(charactersIn: ".!?\n")).map({ $0.trimmingCharacters(in: .whitespaces) }).first(where: { !$0.isEmpty }) else { return nil }
+        let cal = Calendar.current
+        func has(_ p: String) -> Bool { test(rx(p, .caseInsensitive), s) }
+        func n(_ t: String) -> Int { Int(t) ?? numWords[t.lowercased()] ?? 0 }
+        func ago(_ unit: Calendar.Component, _ k: Int) -> Date? { k > 0 ? cal.date(byAdding: unit, value: -k, to: today) : nil }
+        var d: Date?
+        if has(#"\bday before yesterday\b"#) { d = ago(.day, 2) }
+        else if has(#"\b(?:yesterday|last night)\b"#) { d = ago(.day, 1) }
+        else if let m = first(rx("\\b\(numRx) (day|week|month)s? ago\\b", .caseInsensitive), s), let t = grp(m, 1, s), let u = grp(m, 2, s) {
+            d = ago(u.lowercased() == "day" ? .day : u.lowercased() == "week" ? .weekOfYear : .month, n(t))
+        }
+        else if has(#"\blast week\b"#) { d = ago(.day, 7) }
+        else if has(#"\blast month\b"#) { d = ago(.month, 1) }
+        else if let m = first(rx(#"\blast (sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b"#, .caseInsensitive), s), let w = grp(m, 1, s),
+                let want = cal.weekdaySymbols.firstIndex(where: { $0.lowercased() == w.lowercased() }) {
+            let back = (cal.component(.weekday, from: today) - 1 - want + 7) % 7
+            d = ago(.day, back == 0 ? 7 : back)
+        }
+        guard let d, d <= today else { return nil }
+        return fmt("yyyy-MM-dd", d)
+    }
+
     /// "2023" -> "2023-07-01", "2023-05" -> "2023-05-15", so short met dates sort, age and print sensibly.
     static func padDate(_ s: String) -> String {
         switch s.count { case 4: return s + "-07-01"; case 7: return s + "-15"; default: return String(s.prefix(10)) }

@@ -127,7 +127,7 @@ enum Ask {
     static func staleness(_ p: PersonInfo, now: Date) -> Double {
         now.timeIntervalSince(date(p.lastContacted)) * 1000 * (0.5 + Double(p.closeness ?? 1))
     }
-    private static func overdue(_ p: PersonInfo, now: Date) -> Bool { now.timeIntervalSince(date(p.lastContacted)) / 86400 > 45 }
+    private static func overdue(_ p: PersonInfo, now: Date) -> Bool { p.remindEveryDays != 0 && now.timeIntervalSince(date(p.lastContacted)) / 86400 > 45 }
     private static func openTodos(_ p: PersonInfo) -> [PersonInfo.TodoInfo] { p.todos.filter { !$0.done } }
     private static func sentence(_ story: String, _ term: NSRegularExpression) -> String? {
         sentences(story, dotOnly: true).first { test(term, norm($0)) }.map(noDot)
@@ -158,7 +158,7 @@ enum Ask {
 
         // How long it's been
         if test("(havent|have not|hasnt|not)( i| we| you)? (talked|spoken|seen|caught up)|lost touch|(been|in) a while|catch up with|reach out|out of touch", text) {
-            let m = people.sorted { staleness($0, now: now) > staleness($1, now: now) }.prefix(5)
+            let m = people.filter { $0.remindEveryDays != 0 }.sorted { staleness($0, now: now) > staleness($1, now: now) }.prefix(5)
                 .map { Match(person: $0, why: "Last talked \(timeSince($0.lastContacted, now: now).lowercased())") }
             return .people(PeopleAnswer(title: "People you haven’t talked to in a while", matches: m))
         }

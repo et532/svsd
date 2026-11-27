@@ -67,4 +67,40 @@ final class NudgesTests: XCTestCase {
             if id == "t" { XCTAssertEqual(p.closeness, 2) }
         }
     }
+
+    func testRemindChoices() {
+        for (every, t) in [(14, 14), (30, 30), (90, 90), (180, 180)] {
+            let p = person(closeness: 3, days: 0); p.remindEveryDays = every
+            p.lastContacted = ago(t - 1); XCTAssertTrue(Nudges.due([p], today: today, snoozed: [:]).isEmpty, "\(every)")
+            p.lastContacted = ago(t); XCTAssertFalse(Nudges.due([p], today: today, snoozed: [:]).isEmpty, "\(every)")
+        }
+    }
+
+    func testNeverThenBackToAuto() {
+        let p = person(closeness: 3, days: 1000)
+        p.remindEveryDays = 0
+        XCTAssertTrue(Nudges.due([p], today: today, snoozed: [:]).isEmpty)
+        p.remindEveryDays = nil
+        XCTAssertFalse(Nudges.due([p], today: today, snoozed: [:]).isEmpty)
+    }
+
+    func testChoiceWithSnooze() {
+        let p = person(closeness: 1, days: 20); p.remindEveryDays = 14
+        XCTAssertFalse(Nudges.due([p], today: today, snoozed: [:]).isEmpty)
+        XCTAssertTrue(Nudges.due([p], today: today, snoozed: ["a": today]).isEmpty)
+        p.remindEveryDays = 0
+        XCTAssertTrue(Nudges.due([p], today: today, snoozed: [:]).isEmpty)
+    }
+
+    func testFindCatchUpSkipsNever() {
+        var all = PersonInfo.sample()
+        let now = ISO8601DateFormatter().date(from: "2026-11-16T12:00:00Z")!
+        func ids() -> [String] {
+            guard case .people(let a) = Ask.interpret("Who haven’t I talked to in a while?", people: all, now: now) else { return [] }
+            return a.matches.map(\.id)
+        }
+        let first = ids()[0]
+        all[all.firstIndex { $0.id == first }!].remindEveryDays = 0
+        XCTAssertFalse(ids().contains(first))
+    }
 }
