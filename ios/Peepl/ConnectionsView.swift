@@ -35,6 +35,11 @@ struct ConnectionsView: View {
     private var dueAll: [Person] { Nudges.due(allPeople, today: Capture.today(), snoozed: snoozed) }
     private var dueIds: Set<String> { Set(dueAll.map(\.id)) }
 
+    private var coming: [KeyDates.Upcoming] {
+        nav.showFilter == nil ? KeyDates.comingUp(allPeople.flatMap(\.keyDates), today: Date()).filter { $0.date.person != nil } : []
+    }
+    private func when(_ n: Int) -> String { n == 0 ? "Today" : n == 1 ? "Tomorrow" : "In \(n) days" }
+
     private var reachVisible: Bool { nav.showFilter == nil && !dueAll.isEmpty }
 
     var body: some View {
@@ -58,6 +63,21 @@ struct ConnectionsView: View {
                     }
                     .padding(.bottom, 12)
                     if allPeople.isEmpty { EmptyPeople().padding(.top, 120).transition(.opacity.combined(with: .scale(scale: 0.96))) }
+                    if !coming.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Coming up").font(Theme.font(13, .medium)).foregroundStyle(Theme.inkMuted).padding(.leading, 4)
+                                .accessibilityAddTraits(.isHeader)
+                            ForEach(coming, id: \.date.id) { u in
+                                let p = u.date.person!
+                                Button { nav.push(.profile(p.id)) } label: { ComingRow(person: p, label: u.date.label, when: when(u.days)) }
+                                    .buttonStyle(PressStyle(scale: 0.98))
+                                    .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
+                                    .accessibilityLabel("\(p.name), \(u.date.label), \(when(u.days).lowercased())")
+                                    .accessibilityIdentifier("ComingUp-\(u.date.label)")
+                            }
+                        }
+                        .padding(.bottom, 8)
+                    }
                     if nav.showFilter == nil, !dueAll.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Reach out").font(Theme.font(13, .medium)).foregroundStyle(Theme.inkMuted).padding(.leading, 4)
@@ -83,6 +103,24 @@ struct ConnectionsView: View {
                 .padding(.bottom, 100)
             }
             .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+    }
+}
+
+private struct ComingRow: View {
+    let person: Person, label: String, when: String
+    var body: some View {
+        HStack(spacing: 12) {
+            Avatar(id: person.id, size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(person.name).font(Theme.font(16, .medium)).foregroundStyle(Theme.ink)
+                Text("\(label) · \(when.lowercased())").font(Theme.font(13)).foregroundStyle(Theme.inkMuted).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right").font(Theme.font(13, .semibold)).foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 70)
+        .glass(20)
     }
 }
 
