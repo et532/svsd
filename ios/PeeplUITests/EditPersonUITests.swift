@@ -12,10 +12,17 @@ final class EditPersonUITests: XCTestCase {
     func scrollTo(_ app: XCUIApplication, _ name: String) -> XCUIElement {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ",")).firstMatch
         let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS ', ' AND NOT label CONTAINS 'Reach out'"))
-        var tries = 0
-        while !row.isHittable && tries < 40 {
-            tries += 1
-            if let first = rows.allElementsBoundByIndex.first?.label, first > name { app.swipeDown() } else { app.swipeUp(velocity: .fast) }
+        // hittable is not enough: a row peeking out under the ask bar is hittable only on the strip below the bar, at the screen's
+        // bottom edge, and a tap there never reaches it (seen in ItemActionsUITests: tap at y 873 of 874, the profile never opened)
+        func clear() -> Bool { row.isHittable && row.frame.midY > 150 && row.frame.midY < app.frame.height - 140 }
+        for _ in 0..<40 {
+            var last = row.exists ? row.frame : .zero // let a swipe stop coasting
+            for _ in 0..<20 { Thread.sleep(forTimeInterval: 0.4); let f = row.exists ? row.frame : .zero; if f == last { break }; last = f }
+            if clear() { break }
+            if row.isHittable { // on screen but under the bar or the top controls: drag it to the middle, held at the end so it doesn't coast
+                let mid = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                mid.press(forDuration: 0.05, thenDragTo: mid.withOffset(CGVector(dx: 0, dy: app.frame.midY - row.frame.midY)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            } else if let first = rows.allElementsBoundByIndex.first?.label, first > name { app.swipeDown() } else { app.swipeUp(velocity: .fast) }
         }
         return row
     }

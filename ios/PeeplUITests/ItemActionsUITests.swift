@@ -9,17 +9,30 @@ final class ItemActionsUITests: XCTestCase {
         if let dir = ProcessInfo.processInfo.environment["PEEPL_SHOT_DIR"] { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/\(name).png")) }
     }
 
-    /// Scrolls the lazy A-Z Connections list until the row for `name` is on screen.
+    /// Screenshot and element tree kept in the result bundle even when the test passes, and a log line to grep for.
+    func diag(_ app: XCUIApplication, _ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+        let t = XCTAttachment(string: app.debugDescription); t.name = name + "-tree"; t.lifetime = .keepAlways; add(t)
+        print(name)
+    }
+
+    /// Scrolls the lazy A-Z Connections list until the row for `name` rests in the open part of the screen.
     func scrollTo(_ app: XCUIApplication, _ name: String) -> XCUIElement {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ",")).firstMatch
         let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS ', ' AND NOT label CONTAINS 'Reach out'"))
-        var tries = 0
-        while !row.isHittable && tries < 40 {
-            tries += 1
-            if let first = rows.allElementsBoundByIndex.first?.label, first > name { app.swipeDown() } else { app.swipeUp(velocity: .fast) }
+        // hittable is not enough: a row peeking out under the ask bar is hittable only on the strip below the bar, at the screen's
+        // bottom edge, and a tap there never reaches it (seen: tap at y 873 of 874, the profile never opened)
+        func clear() -> Bool { row.isHittable && row.frame.midY > 150 && row.frame.midY < app.frame.height - 140 }
+        for _ in 0..<40 {
+            // a fast swipe leaves the list coasting, and a tap on a moving row only stops it: wait until the row rests
+            var last = row.exists ? row.frame : .zero
+            for _ in 0..<20 { Thread.sleep(forTimeInterval: 0.4); let f = row.exists ? row.frame : .zero; if f == last { break }; last = f }
+            if clear() { break }
+            if row.isHittable { // on screen but under the bar or the top controls: drag it to the middle, held at the end so it doesn't coast
+                let mid = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                mid.press(forDuration: 0.05, thenDragTo: mid.withOffset(CGVector(dx: 0, dy: app.frame.midY - row.frame.midY)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            } else if let first = rows.allElementsBoundByIndex.first?.label, first > name { app.swipeDown() } else { app.swipeUp(velocity: .fast) }
         }
-        // a fast swipe leaves the list coasting, and a tap on a moving row only stops it: wait until the row rests
-        var last = row.frame; for _ in 0..<20 { Thread.sleep(forTimeInterval: 0.4); if row.frame == last { break }; last = row.frame }
         return row
     }
 
@@ -31,8 +44,6 @@ final class ItemActionsUITests: XCTestCase {
         if disk, app.buttons["Try with sample people"].waitForExistence(timeout: 10) { app.buttons["Try with sample people"].tap() }
         XCTAssertTrue(app.buttons["Connections"].waitForExistence(timeout: 30)); app.buttons["Connections"].tap()
         let row = scrollTo(app, "Jordan Lee"); XCTAssertTrue(row.isHittable, app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " | ")); row.tap()
-        // the tap can be swallowed while the list is still settling after a relaunch (seen: row hittable, profile never opened): tap once more
-        if !app.buttons["More"].waitForExistence(timeout: 10) { shot(app, "m3-relaunch-stuck"); let r = scrollTo(app, "Jordan Lee"); if r.isHittable { r.tap() } }
         XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 40))
         return app
     }
@@ -54,7 +65,8 @@ final class ItemActionsUITests: XCTestCase {
     func choose(_ app: XCUIApplication, _ el: XCUIElement, _ item: String, shot name: String? = nil) {
         reveal(app, el)
         XCTAssertTrue(el.waitForExistence(timeout: 10)); el.press(forDuration: 1.2)
-        if !app.buttons[item].waitForExistence(timeout: 15) { // flake: menu did not open; dismiss and press once more
+        if !app.buttons[item].waitForExistence(timeout: 15) { // menu did not open: keep what was on screen, dismiss and press once more
+            diag(app, "menu-missing-\(item) hittable=\(el.isHittable)")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap(); sleep(1)
             reveal(app, el); el.press(forDuration: 1.2)
         }

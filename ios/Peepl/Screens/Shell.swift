@@ -155,6 +155,8 @@ struct RootView: View {
             .offset(x: reduce || nav.tab == .mindmap ? 0 : -30 * depth)
             // dim with an overlay, not opacity, so the ground never shows through
             .overlay { Color.black.opacity(0.05 * depth).ignoresSafeArea().allowsHitTesting(false) }
+            // covered by Add / Find / a profile: out of the accessibility tree, or VoiceOver (and UI tests' hit tests) reach the list through the layer
+            .accessibilityHidden(!nav.layers.isEmpty)
             // by push key: the same profile can be on the stack twice (A -> B -> A), which a by-value id can't hold
             ForEach(Array(zip(nav.keys, nav.layers).enumerated()), id: \.element.0) { i, entry in
                 let layer = entry.1
