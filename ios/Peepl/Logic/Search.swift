@@ -10,6 +10,7 @@ struct PersonInfo: Decodable, Sendable, Identifiable, Hashable {
     var id: String, name: String, context: String, alsoContext: String?, profession: String, story: String
     var tags: [String]; var from: Place; var met: Place; var livesNow: Place
     var lifeStage: String?; var lastContacted: String; var knows: [String]; var closeness: Int?
+    var remindEveryDays: Int? // not decoded or sent; only Find's overdue rule reads it
     var todos: [TodoInfo] = []
     var moments: [MomentInfo] = [] // newest first: date desc, then id asc
 
@@ -31,7 +32,7 @@ struct PersonInfo: Decodable, Sendable, Identifiable, Hashable {
     init(_ p: Person) {
         id = p.id; name = p.name; context = p.context; alsoContext = p.alsoContext; profession = p.profession; story = p.story
         tags = p.tags; from = p.from; met = p.met; livesNow = p.livesNow; lifeStage = p.lifeStage
-        lastContacted = p.lastContacted; knows = p.knows; closeness = p.closeness
+        lastContacted = p.lastContacted; knows = p.knows; closeness = p.closeness; remindEveryDays = p.remindEveryDays
         todos = p.todos.map { TodoInfo(id: $0.id, text: $0.text, done: $0.done) }
         moments = Self.newestFirst(p.moments.map {
             MomentInfo(id: $0.id, date: $0.date, title: $0.title, text: $0.text, transcript: $0.transcript, firstMeeting: $0.firstMeeting)

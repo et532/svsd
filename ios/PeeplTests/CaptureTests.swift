@@ -148,4 +148,29 @@ final class CaptureTests: XCTestCase {
         XCTAssertEqual(Capture.padDate("2023-05"), "2023-05-15")
         XCTAssertEqual(Capture.padDate("2023-05-10"), "2023-05-10")
     }
+
+    func testMomentDateTable() {
+        let today = local(2026, 11, 22) // a Sunday
+        let rows: [(String, String?)] = [
+            ("Coffee with Sam yesterday", "2026-11-21"), ("Drinks last night", "2026-11-21"),
+            ("Saw her the day before yesterday", "2026-11-20"), ("Lunch 3 days ago", "2026-11-19"),
+            ("Called two weeks ago", "2026-11-08"), ("Met up a week ago", "2026-11-15"),
+            ("Call last week", "2026-11-15"), ("Lunch 2 months ago", "2026-09-22"),
+            ("Dinner last month", "2026-10-22"), ("Hiked last Tuesday", "2026-11-17"),
+            ("Hiked last Sunday", "2026-11-15"), ("Hiked last Monday", "2026-11-16"),
+            ("Coffee today", nil), ("Coffee with Sam", nil),
+            ("Had coffee. Ask about her trip last year", nil), ("Coffee. She was in town yesterday", nil),
+            ("Will see him next week", nil), ("See you next Friday", nil), ("Lunch 0 days ago", nil),
+        ]
+        for (text, want) in rows { XCTAssertEqual(Capture.parseMomentDate(text, today: today), want, text) }
+    }
+
+    func testMomentDateBoundaries() {
+        XCTAssertEqual(Capture.parseMomentDate("coffee yesterday", today: local(2026, 1, 1)), "2025-12-31")
+        XCTAssertEqual(Capture.parseMomentDate("coffee last month", today: local(2026, 1, 1)), "2025-12-01")
+        XCTAssertEqual(Capture.parseMomentDate("coffee last month", today: local(2026, 3, 31)), "2026-02-28")
+        XCTAssertEqual(Capture.parseMomentDate("coffee 3 months ago", today: local(2026, 2, 10)), "2025-11-10")
+        XCTAssertEqual(Capture.parseMomentDate("coffee last week", today: local(2026, 1, 3)), "2025-12-27")
+        XCTAssertEqual(Capture.parseMomentDate("coffee last Wednesday", today: local(2026, 1, 1)), "2025-12-31")
+    }
 }

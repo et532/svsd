@@ -9,6 +9,11 @@ enum Nudges {
         switch closeness { case 3: 30; case 2: 60; default: 120 }
     }
 
+    /// The person's own choice (nil = auto by closeness, 0 = never) before closeness; nil result = never remind.
+    static func threshold(_ p: Person) -> Int? {
+        switch p.remindEveryDays { case nil: threshold(p.closeness); case 0: nil; case let d?: d }
+    }
+
     private static var formatter: DateFormatter {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
@@ -26,7 +31,8 @@ enum Nudges {
     static func due(_ people: [Person], today: String, snoozed: [String: String]) -> [Person] {
         people.compactMap { p -> (Person, Int)? in
             guard let d = daysSince(p.lastContacted, today: today) else { return nil }
-            let over = d - threshold(p.closeness)
+            guard let limit = threshold(p) else { return nil }
+            let over = d - limit
             if over < 0 { return nil }
             if let until = snoozed[p.id], today <= until { return nil }
             return (p, over)
