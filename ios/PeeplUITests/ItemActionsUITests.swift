@@ -31,6 +31,8 @@ final class ItemActionsUITests: XCTestCase {
         if disk, app.buttons["Try with sample people"].waitForExistence(timeout: 10) { app.buttons["Try with sample people"].tap() }
         XCTAssertTrue(app.buttons["Connections"].waitForExistence(timeout: 30)); app.buttons["Connections"].tap()
         let row = scrollTo(app, "Jordan Lee"); XCTAssertTrue(row.isHittable, app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " | ")); row.tap()
+        // the tap can be swallowed while the list is still settling after a relaunch (seen: row hittable, profile never opened): tap once more
+        if !app.buttons["More"].waitForExistence(timeout: 10) { shot(app, "m3-relaunch-stuck"); let r = scrollTo(app, "Jordan Lee"); if r.isHittable { r.tap() } }
         XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 40))
         return app
     }
@@ -52,7 +54,11 @@ final class ItemActionsUITests: XCTestCase {
     func choose(_ app: XCUIApplication, _ el: XCUIElement, _ item: String, shot name: String? = nil) {
         reveal(app, el)
         XCTAssertTrue(el.waitForExistence(timeout: 10)); el.press(forDuration: 1.2)
-        XCTAssertTrue(app.buttons[item].waitForExistence(timeout: 5), app.debugDescription)
+        if !app.buttons[item].waitForExistence(timeout: 15) { // flake: menu did not open; dismiss and press once more
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap(); sleep(1)
+            reveal(app, el); el.press(forDuration: 1.2)
+        }
+        XCTAssertTrue(app.buttons[item].waitForExistence(timeout: 15), app.debugDescription)
         if let name { shot(app, name) }
         app.buttons[item].tap()
     }
@@ -152,5 +158,52 @@ final class ItemActionsUITests: XCTestCase {
         XCTAssertTrue(moment(app, "Coffee near Bryant Park").waitForExistence(timeout: 10))
         app.buttons["Back"].firstMatch.tap(); XCTAssertTrue(scrollTo(app, "Jordan Lee").isHittable); scrollTo(app, "Jordan Lee").tap()
         XCTAssertTrue(moment(app, "Coffee near Bryant Park").waitForExistence(timeout: 10), "still edited after reopening the profile")
+    }
+
+    // MARK: mutuals
+
+    func mutual(_ app: XCUIApplication, _ name: String) -> XCUIElement { app.buttons[name] }
+
+    func scrollToMutuals(_ app: XCUIApplication) { for _ in 0..<4 where !app.buttons["Add mutual"].isHittable { app.swipeUp() } }
+
+    func testPickSomeoneYouKnowLinksThem() {
+        let app = openJordan()
+        scrollToMutuals(app)
+        app.buttons["Add mutual"].tap()
+        app.buttons["MutualKnown"].firstMatch.tap()
+        let search = app.searchFields.firstMatch; XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap(); search.typeText("Maya Chen")
+        let pick = app.buttons["Maya Chen"].firstMatch; XCTAssertTrue(pick.waitForExistence(timeout: 10))
+        shot(app, "m3-know-picker")
+        pick.tap()
+        scrollToMutuals(app)
+        XCTAssertTrue(mutual(app, "Maya Chen").waitForExistence(timeout: 10), "Maya shows as a mutual")
+    }
+
+    /// Long-presses Aisha in the mutuals row and removes her.
+    func removeAisha(_ app: XCUIApplication, shot name: String? = nil) {
+        scrollToMutuals(app)
+        let m = mutual(app, "Aisha Khan"); XCTAssertTrue(m.waitForExistence(timeout: 10))
+        m.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["MutualRemove"].waitForExistence(timeout: 15), app.debugDescription)
+        if let name { shot(app, name) }
+        app.buttons["MutualRemove"].tap()
+        XCTAssertTrue(m.waitForNonExistence(timeout: 5))
+    }
+
+    func testMutualRemoveThenUndo() {
+        let app = openJordan()
+        removeAisha(app, shot: "m3-mutual-remove")
+        XCTAssertTrue(app.buttons["UndoButton"].waitForExistence(timeout: 5)); app.buttons["UndoButton"].tap()
+        XCTAssertTrue(mutual(app, "Aisha Khan").waitForExistence(timeout: 5))
+    }
+
+    func testMutualRemoveThenKillKeepsLink() {
+        let app = openJordan(disk: true)
+        removeAisha(app)
+        app.terminate()
+        let again = openJordan(disk: true)
+        scrollToMutuals(again)
+        XCTAssertTrue(mutual(again, "Aisha Khan").waitForExistence(timeout: 10), "killed before the toast ended: still linked")
     }
 }

@@ -119,6 +119,7 @@ final class M5FlowUITests: XCTestCase {
         let app = launch(["-findQuery", "open Jordan Lee"])
         XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 30))
         app.buttons["Add mutual"].tap()
+        app.buttons["MutualNew"].firstMatch.tap() // the new choice step: Someone new / Someone you know
         XCTAssertTrue(app.staticTexts["Who does Jordan know?"].waitForExistence(timeout: 10))
         send(app, "Met Rae Okonjo at a dinner, designer at Kiln")
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rae Okonjo'")).firstMatch

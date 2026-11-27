@@ -61,6 +61,17 @@ enum PeopleStore {
         if !b.knows.contains(a.id) { b.knows.append(a.id); b.updatedAt = Date() }
     }
 
+    /// Links two existing people (both directions) and saves.
+    static func linkMutual(_ a: Person, _ b: Person, in context: ModelContext) { link(a, b); try? context.save() }
+
+    /// Removes the link both ways, with each side's note about the other, and saves.
+    static func unlinkMutual(_ a: Person, _ b: Person, in context: ModelContext) {
+        for (x, y) in [(a, b), (b, a)] {
+            x.knows.removeAll { $0 == y.id }; x.mutualNotes[y.id] = nil; x.updatedAt = Date()
+        }
+        try? context.save()
+    }
+
     /// Makes every existing `knows` link two-way. Idempotent; does not touch updatedAt (it is not a user edit).
     @discardableResult
     static func repairLinks(in context: ModelContext, save: Bool = true) -> Int {
