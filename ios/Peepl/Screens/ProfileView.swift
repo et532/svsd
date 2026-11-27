@@ -19,6 +19,7 @@ struct ProfileView: View {
     @State private var hidden: Set<String> = [] // view state only: deleted items wait here for their Undo toast; the model is untouched until commit
     @State private var editingMoment: Moment?
     @State private var editingTodo: Todo?
+    @State private var dateSheet: KeyDateSheet?
     @State private var todoText = ""
     @State private var addBounce = 0
     @State private var addMutualChoice = false
@@ -51,7 +52,9 @@ struct ProfileView: View {
                         touch
                         summary.appear(0)
                         todos.appear(1)
+                        remindRow
                         where_.appear(2)
+                        datesSection
                         mutualsRow.appear(3)
                         momentsList.appear(4)
                     }
@@ -102,6 +105,7 @@ struct ProfileView: View {
             Button("Someone you know") { pickingMutual = true }.accessibilityIdentifier("MutualKnown")
         }
         .sheet(item: $editingMoment) { MomentEditView(moment: $0, person: person) }
+        .sheet(item: $dateSheet) { KeyDateEditView(person: person, existing: $0.date) }
         .alert("Edit to-do", isPresented: Binding(get: { editingTodo != nil }, set: { if !$0 { editingTodo = nil } })) {
             TextField("To-do", text: $todoText).accessibilityIdentifier("TodoEditField")
             Button("Cancel", role: .cancel) {}
@@ -304,6 +308,85 @@ struct ProfileView: View {
         }
     }
 
+    private static let remindChoices: [(String, Int?)] = [("Auto", nil), ("Every 2 weeks", 14), ("Every month", 30), ("Every 3 months", 90), ("Every 6 months", 180), ("Never", 0)]
+    private var remindLabel: String {
+        Self.remindChoices.first { $0.1 == person.remindEveryDays }?.0 ?? "Every \(person.remindEveryDays ?? 0) days"
+    }
+
+    private var remindRow: some View {
+        Menu {
+            ForEach(Self.remindChoices, id: \.0) { c in
+                Button { go(Motion.snap) { PeopleStore.setRemind(c.1, of: person, in: context) } } label: {
+                    if c.1 == person.remindEveryDays { Label(c.0, systemImage: "checkmark") } else { Text(c.0) }
+                }.accessibilityIdentifier("Remind-\(c.0)")
+            }
+        } label: {
+            HStack {
+                Text("Remind me").font(Theme.font(15, .medium)).foregroundStyle(Theme.ink)
+                Spacer()
+                Text(remindLabel).font(Theme.font(14)).foregroundStyle(Theme.inkMuted)
+                Image(systemName: "chevron.up.chevron.down").font(Theme.font(11, .semibold)).foregroundStyle(Theme.inkMuted)
+            }
+            .padding(16).contentShape(.rect).glass(16)
+        }
+        .buttonStyle(PressStyle(scale: 0.99))
+        .accessibilityIdentifier("RemindMe").accessibilityLabel("Remind me").accessibilityValue(remindLabel)
+    }
+
+    /// "today", "tomorrow", "in 12 days" for the next time this month / day comes round.
+    private func when(_ k: KeyDate) -> String {
+        let today = Date()
+        guard let on = KeyDates.nextOccurrence(month: k.month, day: k.day, from: today),
+              let n = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: today), to: on).day else { return "" }
+        return n == 0 ? "today" : n == 1 ? "tomorrow" : "in \(n) days"
+    }
+
+    private func dateText(_ k: KeyDate) -> String {
+        let m = Calendar.current.shortMonthSymbols[max(0, min(11, k.month - 1))]
+        return k.year.map { "\(m) \(k.day), \($0)" } ?? "\(m) \(k.day)"
+    }
+
+    private var datesSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header("Dates")
+            VStack(spacing: 0) {
+                ForEach(person.keyDates.filter { !hidden.contains($0.id) }.sorted { ($0.month, $0.day, $0.id) < ($1.month, $1.day, $1.id) }) { k in
+                    VStack(spacing: 0) {
+                        Button { dateSheet = KeyDateSheet(date: k) } label: {
+                            HStack {
+                                Text(k.label).font(Theme.font(15, .medium)).foregroundStyle(Theme.ink)
+                                Spacer()
+                                Text("\(dateText(k)) · \(when(k))").font(Theme.font(13)).foregroundStyle(Theme.inkMuted)
+                            }
+                            .padding(16).contentShape(.rect)
+                        }
+                        .buttonStyle(PressStyle(scale: 0.99))
+                        .accessibilityLabel("\(k.label), \(dateText(k)), \(when(k))")
+                        .accessibilityIdentifier("KeyDateRow-\(k.label)")
+                        .contextMenu {
+                            Button { dateSheet = KeyDateSheet(date: k) } label: { Label("Edit", systemImage: "pencil") }.accessibilityIdentifier("KeyDateEdit")
+                            Button(role: .destructive) {
+                                removeWithUndo(k.id, label: "Date deleted") { PeopleStore.deleteKeyDate(k, of: person, in: context) }
+                            } label: { Label("Delete", systemImage: "trash") }.accessibilityIdentifier("KeyDateDelete")
+                        }
+                        Divider().padding(.leading, 16)
+                    }
+                    .transition(tr(.move(edge: .top).combined(with: .opacity)))
+                }
+                Button { dateSheet = KeyDateSheet(date: nil) } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "plus").font(Theme.font(12, .semibold))
+                        Text("Add a date").font(Theme.font(14))
+                        Spacer()
+                    }
+                    .foregroundStyle(Theme.inkMuted).padding(16).contentShape(.rect)
+                }
+                .buttonStyle(PressStyle(scale: 0.95)).accessibilityIdentifier("AddDate")
+            }
+            .glass(16)
+        }
+    }
+
     private var where_: some View {
         VStack(alignment: .leading, spacing: 8) {
             header("Where")
@@ -407,6 +490,9 @@ struct ProfileView: View {
         Text(s.uppercased()).font(Theme.mono(11)).tracking(0.6).foregroundStyle(Theme.inkMuted).accessibilityLabel(s)
     }
 }
+
+/// Identifiable wrapper so the sheet can open for a new date (nil) or an existing one.
+private struct KeyDateSheet: Identifiable { let id = UUID(); let date: KeyDate? }
 
 // Minimal wrapping row for tag chips.
 private struct FlowLayout: Layout {

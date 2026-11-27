@@ -229,6 +229,33 @@ enum PeopleStore {
         try? context.save()
     }
 
+    /// How often to remind: nil = auto (30 / 60 / 120 days by closeness), 0 = never, else every N days.
+    static func setRemind(_ days: Int?, of person: Person, in context: ModelContext) {
+        person.remindEveryDays = days
+        person.updatedAt = Date()
+        try? context.save()
+    }
+
+    /// Adds a key date, or changes `existing`. Returns false if month / day is not a real day (the year is ignored; 29 Feb is fine).
+    @discardableResult
+    static func saveKeyDate(_ existing: KeyDate?, of person: Person, label: String, month: Int, day: Int, year: Int?, in context: ModelContext) -> Bool {
+        let l = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !l.isEmpty, KeyDates.nextOccurrence(month: month, day: day, from: Date()) != nil else { return false }
+        if let k = existing { k.label = l; k.month = month; k.day = day; k.year = year }
+        else { person.keyDates.append(KeyDate(id: Capture.uid(), label: l, month: month, day: day, year: year)) }
+        person.updatedAt = Date()
+        try? context.save()
+        return true
+    }
+
+    /// Like `deleteTodo`: the id goes in `removedItemIds` so a merge restore does not bring it back.
+    static func deleteKeyDate(_ k: KeyDate, of person: Person, in context: ModelContext) {
+        person.removedItemIds.append(k.id)
+        context.delete(k)
+        person.updatedAt = Date()
+        try? context.save()
+    }
+
     /// Deletes people with their moments and to-dos (cascade), and the links other people have to them.
     static func delete(_ gone: [Person], in context: ModelContext) {
         let ids = Set(gone.map(\.id))
