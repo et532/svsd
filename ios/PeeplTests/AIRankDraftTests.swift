@@ -98,6 +98,27 @@ final class AIRankDraftTests: XCTestCase {
         XCTAssertEqual(StubProtocol.requests, 0)
     }
 
+    /// Key dates and the reminder setting never leave the phone: not in rank candidates, not in a draft request.
+    func testKeyDatesAndRemindAreNeverSent() async {
+        let pl = Place(city: "Austin", lat: 30, lng: -97)
+        let p = Person(id: "kd1", name: "Zed Quux", context: "social", alsoContext: nil, profession: "Baker", story: "Loves bread.", tags: ["baking"],
+                       from: pl, met: pl, livesNow: pl, lifeStage: nil, lastContacted: "2026-01-01", knows: [], mutualNotes: [:], closeness: 2)
+        p.keyDates = [KeyDate(id: "kd-secret", label: "Wedding anniversary", month: 6, day: 17, year: 1999)]
+        p.remindEveryDays = 77
+        let info = PersonInfo(p)
+        var bodies: [String] = []
+        StubProtocol.handler = { req in
+            bodies.append(String(decoding: req.bodyData, as: UTF8.self))
+            return (200, Data(#"{"text":"Hi","results":[]}"#.utf8))
+        }
+        _ = await AIClient.draft(info, action: Action(kind: .message, label: "Draft", to: info.name, draft: "t"))
+        _ = await AIClient.rank("baker", result: ask([]), people: [info, person(2)], embedder: FakeEmbedder())
+        XCTAssertFalse(bodies.isEmpty)
+        for b in bodies {
+            for secret in ["Wedding", "anniversary", "kd-secret", "1999", "remind", "77", "keyDate"] { XCTAssertFalse(b.contains(secret), "\(secret) in \(b)") }
+        }
+    }
+
     func testDraftSuccessAndFallbacks() async {
         let p = person(1)
         let act = Action(kind: .message, label: "Draft", to: p.name, draft: "template")
