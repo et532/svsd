@@ -1,6 +1,6 @@
 # Peepl iOS: data safety and everyday features
 
-Written 2026-11-26 from the code on `main`. **Status: proposed; Phase 0, 1 and 2 done 2026-11-26, rest not built.** Covers batches 1 and 2.
+Written 2026-11-26 from the code on `main`. **Status: proposed; Phase 0, 1 and 2 done 2026-11-26, Phase 3 done 2026-11-27, rest not built (Phase 4 pure logic is built and validated, not wired).** Covers batches 1 and 2.
 
 ## 1. Scope
 
@@ -111,6 +111,8 @@ Changed test: the delete steps in `testProfileTodoTagConnectionsDelete`.
 
 **G. Mutuals.** The Add circle offers **Someone new** (today's flow) or **Someone you know** (searchable picker). Long-press a mutual to remove it, both directions, with its note, with undo.
 Changed test: `testAddMutualLinksBothWays`.
+
+**Phase 3 done 2026-11-27** (screenshots reviewed and approved by the user 2026-11-27). Changed existing tests (deliberate): `testProfileTodoTagConnectionsDelete` (delete now goes through the profile menu with confirmation); `testAddMutualLinksBothWays` (taps "Someone new" first, waits for the Add card to stop moving). Test-only stabilisation: `M5FlowUITests.testCopyTicksTheTodoItCloses` waits for the Copy button to be enabled. Test launch argument `-PeeplToastSeconds N` sets the toast length so kill tests can terminate the app before the toast ends. Suites at the end: unit 245 pass / 1 skip, PeeplUI 33.
 
 **Tests:** each edit persists after relaunch; undo restores; expiry deletes; background commits; unchanged places keep coordinates; last-contact recalculation; unlink removes both sides. UI: edit a person and see the list, profile and mindmap update; delete and undo each item type.
 
