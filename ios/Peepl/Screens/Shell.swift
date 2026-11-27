@@ -61,7 +61,7 @@ struct PeopleFilter: Equatable { var ids: [String]; var label: String }
     /// The delete whose Undo toast is showing: hidden already, really deleted by `commitPending`.
     private var pending: (commit: () -> Void, restore: () -> Void)?
     /// Test hook; nil = 5 s (10 s with VoiceOver on).
-    var toastDuration: Duration?
+    var toastDuration: Duration? = UserDefaults.standard.integer(forKey: "PeeplToastSeconds") > 0 ? .seconds(UserDefaults.standard.integer(forKey: "PeeplToastSeconds")) : nil // UI tests: -PeeplToastSeconds 60
 
     func say(_ text: String, undo: (() -> Void)? = nil) {
         commitPending() // a new toast replaces the old one, so the old delete is over

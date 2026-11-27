@@ -16,6 +16,10 @@ struct ProfileView: View {
     @State private var editing = false
     @State private var deleted = false
     @State private var newMoment: String?
+    @State private var hidden: Set<String> = [] // view state only: deleted items wait here for their Undo toast; the model is untouched until commit
+    @State private var editingMoment: Moment?
+    @State private var editingTodo: Todo?
+    @State private var todoText = ""
     @State private var addBounce = 0
     @State private var snoozed = Nudges.load()
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -26,7 +30,7 @@ struct ProfileView: View {
     private func tr(_ t: AnyTransition) -> AnyTransition { reduce ? .opacity : t }
 
     private var blob: Blob { Blobs.blob(for: person.id) }
-    private var moments: [Moment] { person.moments.sorted { $0.date > $1.date } }
+    private var moments: [Moment] { person.moments.filter { !hidden.contains($0.id) }.sorted { $0.date > $1.date } }
     private var mutuals: [Person] { person.knows.compactMap { id in everyone.first { $0.id == id } } }
     private var metDate: String {
         MetDate.label(for: person)
@@ -88,6 +92,12 @@ struct ProfileView: View {
             if let f = nav.fresh, person.moments.contains(where: { $0.id == f }) { openMoment = f; nav.fresh = nil }
         }
         .sheet(isPresented: $editing) { EditPersonView(person: person) }
+        .sheet(item: $editingMoment) { MomentEditView(moment: $0, person: person) }
+        .alert("Edit to-do", isPresented: Binding(get: { editingTodo != nil }, set: { if !$0 { editingTodo = nil } })) {
+            TextField("To-do", text: $todoText).accessibilityIdentifier("TodoEditField")
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { if let t = editingTodo { PeopleStore.editTodo(t, of: person, text: todoText, in: context) } }
+        }
         .sensoryFeedback(.warning, trigger: deleted)
         // Delete only once the profile is off screen: it is still drawn while it slides away, and reading a deleted person traps.
         .onDisappear { if deleted { PeopleStore.delete([person], in: context) } }
@@ -116,6 +126,12 @@ struct ProfileView: View {
         var count: [String: Int] = [:]
         for x in everyone { for t in x.tags where !person.tags.contains(t) { count[t, default: 0] += 1 } }
         return count.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(4).map(\.key)
+    }
+
+    /// Hides `key` now; the model changes only in `commit` when the Undo toast ends.
+    private func removeWithUndo(_ key: String, label: String, commit: @escaping () -> Void) {
+        nav.deleteWithUndo(label: label, hide: { go(Motion.snap) { _ = hidden.insert(key) } }, commit: commit,
+                           restore: { go(Motion.snap) { _ = hidden.remove(key) } })
     }
 
     private func addTag(_ text: String?) {
@@ -206,7 +222,14 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(person.story).font(Theme.font(15)).foregroundStyle(Theme.ink)
             FlowLayout(spacing: 6) {
-                ForEach(person.tags, id: \.self) { chip($0).transition(tr(.scale.combined(with: .opacity))) }
+                ForEach(person.tags.filter { !hidden.contains("tag:" + $0) }, id: \.self) { tag in
+                    chip(tag).transition(tr(.scale.combined(with: .opacity)))
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                removeWithUndo("tag:" + tag, label: "Tag removed") { PeopleStore.removeTag(tag, from: person, in: context) }
+                            } label: { Label("Remove", systemImage: "trash") }.accessibilityIdentifier("TagRemove")
+                        }
+                }
                 if addingTag {
                     InlineField(placeholder: "New tag", size: 12, onDone: addTag).frame(width: 110)
                         .padding(.horizontal, 10).padding(.vertical, 5).overlay(Capsule().stroke(Theme.ink, lineWidth: 1))
@@ -234,7 +257,7 @@ struct ProfileView: View {
             header("Things to do with \(person.firstName)")
             // Figma: one card, rows split by hairlines
             VStack(spacing: 0) {
-                ForEach(person.orderedTodos) { t in
+                ForEach(person.orderedTodos.filter { !hidden.contains($0.id) }) { t in
                     VStack(spacing: 0) {
                         Button { go(Motion.snap) { PeopleStore.setTodo(t, of: person, done: !t.done, in: context) } } label: {
                             TodoRowLabel(text: t.text, done: t.done, bounce: !reduce)
@@ -242,6 +265,12 @@ struct ProfileView: View {
                         .buttonStyle(PressStyle(scale: 0.99))
                         .accessibilityLabel(t.text).accessibilityValue(t.done ? "Done" : "To do")
                         .sensoryFeedback(.selection, trigger: t.done)
+                        .contextMenu {
+                            Button { todoText = t.text; editingTodo = t } label: { Label("Edit", systemImage: "pencil") }.accessibilityIdentifier("TodoEdit")
+                            Button(role: .destructive) {
+                                removeWithUndo(t.id, label: "To-do deleted") { PeopleStore.deleteTodo(t, of: person, in: context) }
+                            } label: { Label("Delete", systemImage: "trash") }.accessibilityIdentifier("TodoDelete")
+                        }
                         Divider().padding(.leading, 16)
                     }
                     .transition(tr(.move(edge: .top).combined(with: .opacity)))
@@ -344,6 +373,14 @@ struct ProfileView: View {
                     }
                 }
                 .padding(14).glass(16)
+                .contextMenu {
+                    Button { editingMoment = m } label: { Label("Edit", systemImage: "pencil") }.accessibilityIdentifier("MomentEdit")
+                    if PeopleStore.canDelete(m) { // the first meeting can be edited, not deleted
+                        Button(role: .destructive) {
+                            removeWithUndo(m.id, label: "Moment deleted") { PeopleStore.deleteMoment(m, of: person, in: context) }
+                        } label: { Label("Delete", systemImage: "trash") }.accessibilityIdentifier("MomentDelete")
+                    }
+                }
                 .overlay { RoundedRectangle(cornerRadius: 16).stroke(Color(hex: "4f7cff"), lineWidth: 1.5).opacity(open ? 1 : 0) }
                 .animation(Motion.animation(Motion.snap, reduce: reduce), value: open)
                 .id(m.id)

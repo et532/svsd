@@ -121,6 +121,62 @@ enum PeopleStore {
         try? context.save()
     }
 
+    static func removeTag(_ tag: String, from person: Person, in context: ModelContext) {
+        person.tags.removeAll { $0 == tag }
+        person.updatedAt = Date()
+        try? context.save()
+    }
+
+    static func editTodo(_ todo: Todo, of person: Person, text: String, in context: ModelContext) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        todo.text = t
+        person.updatedAt = Date()
+        try? context.save()
+    }
+
+    static func deleteTodo(_ todo: Todo, of person: Person, in context: ModelContext) {
+        person.removedItemIds.append(todo.id)
+        context.delete(todo)
+        person.updatedAt = Date()
+        try? context.save()
+    }
+
+    /// The first-meeting moment can be edited but never deleted.
+    static func canDelete(_ m: Moment) -> Bool { !m.firstMeeting }
+
+    /// If the moment being removed or re-dated is the one that set "last talked" (`old` is its day), last contact falls back to the newest remaining moment.
+    private static func recalcLastContact(_ p: Person, was old: String) {
+        guard p.lastContacted == old, let newest = p.moments.map(\.date).max() else { return }
+        p.lastContacted = newest
+    }
+
+    /// An empty title keeps the old one. Editing the first meeting's date makes the date known.
+    static func editMoment(_ m: Moment, of p: Person, title: String, note: String, date: String, in context: ModelContext) {
+        let old = m.date
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines), n = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !t.isEmpty { m.title = t }
+        if m.transcript != nil { m.transcript = n.isEmpty ? nil : n } else { m.text = n.isEmpty ? nil : n }
+        m.date = date
+        if m.firstMeeting, date != old { p.metDateUnknown = false; p.lifeStage = nil } // a known date wins over the life stage
+        if date != old { recalcLastContact(p, was: old) }
+        p.updatedAt = Date()
+        try? context.save()
+    }
+
+    @discardableResult
+    static func deleteMoment(_ m: Moment, of p: Person, in context: ModelContext) -> Bool {
+        guard canDelete(m) else { return false }
+        let old = m.date
+        p.removedItemIds.append(m.id)
+        p.moments.removeAll { $0.id == m.id }
+        context.delete(m)
+        recalcLastContact(p, was: old)
+        p.updatedAt = Date()
+        try? context.save()
+        return true
+    }
+
     /// The Edit screen's fields. A blank job / place is stored as "Unknown" / empty like a new person's.
     struct Edits: Equatable {
         var name: String, job: String, from: String, met: String, lives: String, story: String, closeness: Int?
