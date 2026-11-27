@@ -112,10 +112,15 @@ final class MindmapModel {
 
     /// Rebuild only when the set of people changes; old positions are kept.
     func sync(ids: [String], pairs: [(String, String)], scores: [(id: String, score: Int)], initials: [String: String] = [:], groupKeys: [String: GroupKeys] = [:]) {
-        self.initials = initials; keys = groupKeys
+        self.initials = initials
+        let keysChanged = keys.mapValues { [$0.city, $0.met, $0.job] } != groupKeys.mapValues { [$0.city, $0.met, $0.job] }
+        keys = groupKeys
         let sig = ids.joined(separator: ",") + "|" + pairs.map { "\($0.0)-\($0.1)" }.joined(separator: ",")
         radii = MindmapMath.radii(scores)
-        guard sig != signature else { return }
+        guard sig != signature else {
+            if keysChanged { regroup() } // an edit moved someone to another group; positions stay
+            return
+        }
         signature = sig
         var prev: [String: (x: Double, y: Double)] = [:]
         for n in graph.nodes { prev[n.id] = (n.x, n.y) }

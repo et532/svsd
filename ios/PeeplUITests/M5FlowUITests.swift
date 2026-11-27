@@ -98,7 +98,7 @@ final class M5FlowUITests: XCTestCase {
         XCTAssertEqual(app.buttons["Intro to someone in hardware"].value as? String, "Done")
 
         // ⋯ -> Delete person, with a confirmation
-        app.buttons["More"].tap()
+        app.buttons["More"].tap(); app.buttons["DeletePerson"].tap() // the menu item, then the confirmation
         let confirm = app.sheets.buttons["Delete person"]; XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         shot("M5-delete-confirm")
         confirm.tap()

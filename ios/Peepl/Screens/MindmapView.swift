@@ -91,6 +91,8 @@ struct MindmapView: View {
             .onAppear { size = geo.size; sync(); consumeAdded() }
             .onChange(of: geo.size) { _, n in size = n; paused = false }
             .onChange(of: people.map(\.id) + people.flatMap(\.knows)) { sync() }
+            // edits: initials (name) and group values (city / met at / job)
+            .onChange(of: people.flatMap { [$0.name, $0.livesNow.city, $0.met.city, $0.profession] }) { sync() }
             .onChange(of: nav.focus?.id) { focusNav() }
         }
         .ignoresSafeArea()

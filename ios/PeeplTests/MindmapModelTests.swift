@@ -135,4 +135,17 @@ final class MindmapModelTests: XCTestCase {
         m.toggleFocus("X")
         XCTAssertNil(m.focus)
     }
+
+    func testSyncReactsToGroupValueChange() {
+        let m = MindmapModel()
+        let ids = ["a", "b", "c"]
+        func go(_ city: String) {
+            m.sync(ids: ids, pairs: [("a", "b")], scores: ids.map { ($0, 1) }, initials: ["a": "A"],
+                   groupKeys: Dictionary(uniqueKeysWithValues: ids.map { ($0, GroupKeys(city: $0 == "c" ? city : "X")) }))
+        }
+        m.setGroupBy(.city); go("X")
+        XCTAssertEqual(Set(m.graph.nodes.map(\.group)).count, 1)
+        go("Y") // same people and links; c moved city
+        XCTAssertNotEqual(m.graph.nodes.first { $0.id == "c" }?.group, m.graph.nodes.first { $0.id == "a" }?.group)
+    }
 }

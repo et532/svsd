@@ -216,4 +216,24 @@ final class PeopleStoreTests: XCTestCase {
         XCTAssertGreaterThan(a.updatedAt!, .distantPast)
         XCTAssertNotNil(b.updatedAt)
     }
+
+    func testEditPersistsAndKeepsUnchangedPlaces() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("peepl-\(UUID().uuidString).store")
+        var ctx = ModelContext(try makeContainer(at: url))
+        let p = make(ctx); let id = p.id
+        p.livesNow = Place(city: "Queens", lat: 1, lng: 2) // stand-in coordinates: an unchanged city must keep them
+        var e = PeopleStore.Edits(p)
+        e.name = "Sam Rivers"; e.job = "Artist"; e.story = "New story"; e.closeness = 3
+        PeopleStore.edit(p, e, in: ctx)
+        XCTAssertEqual([p.livesNow.lat, p.livesNow.lng], [1, 2])
+        XCTAssertEqual(p.id, id)
+        e.lives = "London"; PeopleStore.edit(p, e, in: ctx)
+        XCTAssertEqual(p.livesNow.city, "London"); XCTAssertNotEqual(p.livesNow.lat, 1)
+        e.name = "  "; PeopleStore.edit(p, e, in: ctx)
+        XCTAssertEqual(p.name, "Sam Rivers", "a blank name is not saved")
+        ctx = ModelContext(try makeContainer(at: url))
+        let q = try XCTUnwrap(try ctx.fetch(FetchDescriptor<Person>()).first { $0.id == id })
+        XCTAssertEqual([q.name, q.profession, q.story, q.livesNow.city], ["Sam Rivers", "Artist", "New story", "London"])
+        XCTAssertEqual(q.closeness, 3)
+    }
 }

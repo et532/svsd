@@ -121,6 +121,31 @@ enum PeopleStore {
         try? context.save()
     }
 
+    /// The Edit screen's fields. A blank job / place is stored as "Unknown" / empty like a new person's.
+    struct Edits: Equatable {
+        var name: String, job: String, from: String, met: String, lives: String, story: String, closeness: Int?
+        init(_ p: Person) {
+            name = p.name; job = p.profession == "Unknown" ? "" : p.profession; from = p.from.city == "Unknown" ? "" : p.from.city
+            met = p.met.context ?? p.met.city; lives = p.livesNow.city == "Unknown" ? "" : p.livesNow.city
+            story = p.story; closeness = p.closeness
+        }
+    }
+
+    /// Saves an edit. The id never changes; a Place is rebuilt (new coordinates) only when its city text changed.
+    static func edit(_ p: Person, _ e: Edits, in context: ModelContext) {
+        let t = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let old = Edits(p)
+        if !t(e.name).isEmpty { p.name = t(e.name) }
+        p.profession = t(e.job)
+        if t(e.from) != old.from { p.from = Capture.place(t(e.from), fallback: "Unknown") }
+        if t(e.lives) != old.lives { p.livesNow = Capture.place(t(e.lives), fallback: "Unknown") }
+        if t(e.met) != old.met { p.met.context = t(e.met).isEmpty ? nil : t(e.met) }
+        p.story = t(e.story)
+        if e.closeness != old.closeness { p.closeness = e.closeness }
+        p.updatedAt = Date()
+        try? context.save()
+    }
+
     static func setCloseness(_ value: Int, of person: Person, in context: ModelContext) {
         person.closeness = value
         person.updatedAt = Date()
