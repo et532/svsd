@@ -218,8 +218,9 @@ struct AddView: View {
     }
 
     private func saveMoment(_ p: Person) {
-        nav.fresh = PeopleStore.addMoment(to: p, note: note, in: context).id // their profile opens with it expanded
-        nav.say("New moment saved")
+        let m = PeopleStore.addMoment(to: p, note: note, in: context)
+        nav.fresh = m.id // their profile opens with it expanded
+        nav.say(PeopleStore.savedToast(m))
         nav.replaceTop(.profile(p.id))
     }
 

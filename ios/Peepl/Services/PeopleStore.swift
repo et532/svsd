@@ -85,20 +85,30 @@ enum PeopleStore {
         return fixed
     }
 
-    /// Web addMoment: moment, follow-up to-do, lastContacted = today, closeness +1 (max 3).
+    /// Web addMoment: moment (dated by the note's first sentence, else today), follow-up to-do, closeness +1 (max 3).
+    /// lastContacted only moves forward, and the snooze clears only when it does.
     @discardableResult
     static func addMoment(to person: Person, note: String, in context: ModelContext) -> Moment {
         let draft = Capture.parseMoment(note)
-        let moment = Moment(id: Capture.uid(), date: Capture.today(), title: draft.what ?? "New moment",
+        let date = Capture.parseMomentDate(note, today: Date()) ?? Capture.today()
+        let moment = Moment(id: Capture.uid(), date: date, title: draft.what ?? "New moment",
                             transcript: note.trimmingCharacters(in: .whitespacesAndNewlines))
         person.moments.append(moment)
         if let f = draft.follow { person.addTodo(id: Capture.uid(), text: f) }
-        person.lastContacted = Capture.today()
-        Nudges.clearSnooze(person.id)
+        if date > person.lastContacted { person.lastContacted = date; Nudges.clearSnooze(person.id) }
         person.closeness = min(3, (person.closeness ?? 1) + 1)
         person.updatedAt = Date()
         try? context.save()
         return moment
+    }
+
+    /// The saved toast: "New moment saved" today; otherwise "... for yesterday" / "... for Nov 3" (with the year when it isn't this year).
+    static func savedToast(_ m: Moment) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        guard m.date != Capture.today(), let d = f.date(from: m.date) else { return "New moment saved" }
+        if Calendar.current.isDateInYesterday(d) { return "New moment saved for yesterday" }
+        f.dateFormat = Calendar.current.isDate(d, equalTo: Date(), toGranularity: .year) ? "MMM d" : "MMM d, yyyy"
+        return "New moment saved for " + f.string(from: d)
     }
 
     /// "Talked today": resets the clock (closeness unchanged) and clears any snooze.
