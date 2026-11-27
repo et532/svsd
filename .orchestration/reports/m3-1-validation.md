@@ -1,0 +1,6 @@
+# m3-1 validation: PASS (with notes)
+- Unit suite: 231 tests, 1 skipped, 0 failures (iPhone 17e). UndoTests (4) pass: undo restores, expiry commits, background/commitPending commits once, another delete commits first.
+- Files: only Shell.swift, UndoTests.swift (new), UndoUITests.swift (new). No existing tests changed. ProfileView untouched: it has no to-do/tag delete path today (only whole-person delete), so nothing to wire; acceptable per brief ("if they already delete").
+- (1) Deferred persistence: Nav.deleteWithUndo only calls hide(); commit runs on expiry, next delete, or scenePhase != .active (Shell.swift onChange). Nothing touches SwiftData in the mechanism itself, so a kill before commit leaves the item stored. Held by design; no test simulates a kill (it is closure-ordering: commit never called before expiry, shown by testUndo... log).
+- (2) 5 s / 10 s with VoiceOver (UIAccessibility.isVoiceOverRunning): yes. Button id "UndoButton", label "Undo <toast>": yes. Reduce Motion: toast transition falls back to .opacity (existing code). No em dashes in new user text.
+- Notes (non-blocking): any unrelated nav.say() also commits the pending delete early (say() calls commitPending), so a toast from another action can end the undo window sooner than 5 s. VoiceOver 10 s path and UI test not run (UI slot not available).

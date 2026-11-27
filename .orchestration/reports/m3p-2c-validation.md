@@ -1,0 +1,8 @@
+# Validation: task/m3p-2c (26f8528) merged into features-v2 (5c90932) -- PASS
+
+- Delta vs 2b: only ios/PeeplUITests/EditPersonUITests.swift (the M5FlowUITests diff vs 2b is just the m3-0 fix already in features-v2).
+- Test diff review: still asserts the new name in the profile, in the Connections list (row "Jordan Leigh,"), and on the mindmap ("View Jordan Leigh"); asserts Cancel-with-changes shows "Discard changes" and that dismissing it keeps editing; asserts name field value == "Jordan Leigh" before Save; asserts delete confirmation sheet "Delete person" appears. Changes are only robustness (reach list by scrolling instead of -findQuery, deterministic clear via delete keys, tap-outside when iOS 26 has no "Keep editing"). No assertions weakened. Minor: test stops at the confirmation, does not confirm the delete (delete itself covered by testProfileTodoTagConnectionsDelete, which passed).
+- Unit (scheme Peepl): 234 tests, 1 skipped, 0 failures.
+- UI (scheme PeeplUI, iPhone 18 Pro): 21 tests, 0 failures. Passed by name: EditPersonUITests.testEditPerson (82.6 s), UndoUITests.testLaunchHasNoUndoButton, M5FlowUITests.testCopyTicksTheTodoItCloses, testProfileTodoTagConnectionsDelete, plus 17 others (all 21 passed).
+- Screenshots read: m3-profile-menu.png (Edit / Delete menu, no clipping; menu overlays header as expected), m3-edit-person.png (Cancel/Save visible above keyboard, Name field visible; lower fields scroll under keyboard, acceptable), m3-delete-confirm.png ("Delete Jordan Leigh?" dialog, new name in hero, no clipping).
+- Allowed-files scope not re-audited (unchanged from 2b verdict; delta is test-only).
