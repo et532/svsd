@@ -18,18 +18,20 @@ final class ItemActionsUITests: XCTestCase {
             tries += 1
             if let first = rows.allElementsBoundByIndex.first?.label, first > name { app.swipeDown() } else { app.swipeUp(velocity: .fast) }
         }
+        // a fast swipe leaves the list coasting, and a tap on a moving row only stops it: wait until the row rests
+        var last = row.frame; for _ in 0..<20 { Thread.sleep(forTimeInterval: 0.4); if row.frame == last { break }; last = row.frame }
         return row
     }
 
     /// Jordan Lee's profile. `disk` uses the real store (samples loaded once), so a relaunch really reads what was saved.
     func openJordan(disk: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = (disk ? [] : ["-PeeplInMemory", "YES"]) + ["-PeeplSkipOnboarding", "YES", "-PeeplAPIBase", "http://127.0.0.1:9"]
+        app.launchArguments = (disk ? [] : ["-PeeplInMemory", "YES"]) + ["-PeeplSkipOnboarding", "YES", "-PeeplToastSeconds", disk ? "120" : "5", "-PeeplAPIBase", "http://127.0.0.1:9"]
         app.launch()
         if disk, app.buttons["Try with sample people"].waitForExistence(timeout: 10) { app.buttons["Try with sample people"].tap() }
         XCTAssertTrue(app.buttons["Connections"].waitForExistence(timeout: 30)); app.buttons["Connections"].tap()
-        let row = scrollTo(app, "Jordan Lee"); XCTAssertTrue(row.isHittable); row.tap()
-        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 10))
+        let row = scrollTo(app, "Jordan Lee"); XCTAssertTrue(row.isHittable, app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " | ")); row.tap()
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 40))
         return app
     }
 
@@ -39,8 +41,16 @@ final class ItemActionsUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
     }
 
+    /// Rows far from the screen are not in the accessibility tree: give it a moment, then scroll down, then back up, until `el` shows.
+    func reveal(_ app: XCUIApplication, _ el: XCUIElement) {
+        if el.waitForExistence(timeout: 8) { return }
+        for _ in 0..<4 where !el.exists { app.swipeUp() }
+        for _ in 0..<8 where !el.exists { app.swipeDown() }
+    }
+
     /// Long-presses `el`, taps the menu item.
     func choose(_ app: XCUIApplication, _ el: XCUIElement, _ item: String, shot name: String? = nil) {
+        reveal(app, el)
         XCTAssertTrue(el.waitForExistence(timeout: 10)); el.press(forDuration: 1.2)
         XCTAssertTrue(app.buttons[item].waitForExistence(timeout: 5), app.debugDescription)
         if let name { shot(app, name) }
@@ -123,8 +133,9 @@ final class ItemActionsUITests: XCTestCase {
     func testFirstMeetingHasNoDelete() {
         let app = openJordan()
         let first = moment(app, "Met at Climate Demo Day")
+        reveal(app, first)
         XCTAssertTrue(first.waitForExistence(timeout: 10)); first.press(forDuration: 1.2)
-        XCTAssertTrue(app.buttons["MomentEdit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["MomentEdit"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["MomentDelete"].exists)
     }
 

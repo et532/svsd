@@ -44,6 +44,14 @@ final class ItemActionsTests: XCTestCase {
         PeopleStore.editMoment(first, of: p, title: "First", note: "", date: "2026-01-06", in: ctx)
         XCTAssertFalse(p.metDateUnknown)
     }
+    func testEditingFirstMeetingDateClearsLifeStage() throws {
+        let ctx = ModelContext(try makeContainer()); let (p, first, _, _) = person(ctx)
+        p.lifeStage = "college"
+        PeopleStore.editMoment(first, of: p, title: "First", note: "", date: first.date, in: ctx)
+        XCTAssertEqual(p.lifeStage, "college")
+        PeopleStore.editMoment(first, of: p, title: "First", note: "", date: "2026-02-02", in: ctx)
+        XCTAssertNil(p.lifeStage)
+    }
     func testEditsPersistOnDisk() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("items-\(UUID().uuidString).store")
         do {

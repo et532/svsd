@@ -123,7 +123,9 @@ final class M5FlowUITests: XCTestCase {
         send(app, "Met Rae Okonjo at a dinner, designer at Kiln")
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rae Okonjo'")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 30))
-        card.tap()
+        // the card is still sliding in when it first exists (XCUI calls it not hittable until it rests, and in a full run that failed)
+        var last = card.frame; for _ in 0..<20 { Thread.sleep(forTimeInterval: 0.3); if card.frame == last { break }; last = card.frame }
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Jordan Lee"].exists, "Jordan is Rae's mutual")
         app.swipeUp() // the mutuals sit below the composer until scrolled

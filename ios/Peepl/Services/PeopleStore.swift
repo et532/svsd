@@ -158,7 +158,7 @@ enum PeopleStore {
         if !t.isEmpty { m.title = t }
         if m.transcript != nil { m.transcript = n.isEmpty ? nil : n } else { m.text = n.isEmpty ? nil : n }
         m.date = date
-        if m.firstMeeting, date != old { p.metDateUnknown = false }
+        if m.firstMeeting, date != old { p.metDateUnknown = false; p.lifeStage = nil } // a known date wins over the life stage
         if date != old { recalcLastContact(p, was: old) }
         p.updatedAt = Date()
         try? context.save()
