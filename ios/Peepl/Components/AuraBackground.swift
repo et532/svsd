@@ -7,7 +7,7 @@ struct AuraBackground: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let ground = light ? Color(hex: "f4f4f4") : Color(hex: "ededed")
+        let ground = light ? Theme.bg : Theme.mapGround
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { tl in
             Canvas { ctx, size in
                 // grain sits under the orbs, over the ground (web: Texture/Grain)

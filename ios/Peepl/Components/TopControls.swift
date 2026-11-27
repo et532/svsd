@@ -17,6 +17,7 @@ struct TopControls: View {
         .padding(6)
         .frame(height: 54)
         .pastel(in: Capsule())
+        .sensoryFeedback(.selection, trigger: tab)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
@@ -36,5 +37,6 @@ struct TopControls: View {
         }
         .buttonStyle(PressStyle(scale: 0.92))
         .accessibilityLabel(label)
+        .accessibilityAddTraits(tab == t ? .isSelected : [])
     }
 }

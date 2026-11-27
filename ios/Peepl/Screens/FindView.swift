@@ -215,7 +215,7 @@ private struct FindCard: View {
                         }
                     } label: {
                         Text(action.label).font(Theme.font(15, .medium)).foregroundStyle(Theme.ink)
-                            .frame(maxWidth: .infinity).frame(height: 40).background(.white, in: .capsule)
+                            .frame(maxWidth: .infinity).frame(height: 44).background(.white, in: .capsule)
                     }.buttonStyle(PressStyle(scale: 0.95))
                     .transition(.scale(scale: 0.95, anchor: .top).combined(with: .opacity))
                 } else {
@@ -249,7 +249,7 @@ private struct FindCard: View {
 
     private func pill(_ s: String) -> some View {
         Text(s).font(Theme.font(15, .medium)).foregroundStyle(Theme.ink)
-            .padding(.horizontal, 18).frame(height: 40).background(Theme.pressed, in: .capsule)
+            .padding(.horizontal, 18).frame(height: 44).background(Theme.pressed, in: .capsule)
     }
 }
 

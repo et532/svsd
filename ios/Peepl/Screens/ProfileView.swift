@@ -85,7 +85,7 @@ struct ProfileView: View {
                 .padding(.horizontal, 16).padding(.bottom, 8)
                 .background(alignment: .bottom) {
                     // a soft darkening behind the input, so it reads as something to tap
-                    LinearGradient(colors: [.clear, Color(hex: "3b2a5e").opacity(0.45)], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [Theme.shade.opacity(0), Theme.shade.opacity(0.45)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 170).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
                 }
             }
@@ -222,7 +222,7 @@ struct ProfileView: View {
         Image(systemName: icon).font(Theme.font(18, .semibold))
             .foregroundStyle(tint.mix(with: .white, by: 1 - glass)) // dark on the pastel circle, white once it is gone
             .frame(width: 44, height: 44).contentShape(.rect)
-            .background { Circle().fill(Color(hex: "faf7ff").opacity(0.94)).opacity(glass) }
+            .background { Circle().fill(Theme.surface.opacity(0.94)).opacity(glass) }
     }
 
     private func chip(_ t: String, ghost: Bool = false) -> some View { ProfileChip(text: t, ghost: ghost) }
@@ -328,7 +328,7 @@ struct ProfileView: View {
             HStack {
                 header("Mutuals")
                 Spacer()
-                Button("View connections") { nav.viewConnections(person) }
+                Button { nav.viewConnections(person) } label: { Text("View connections").hitArea(0, 14) }
                     .font(Theme.font(13, .medium)).foregroundStyle(Theme.inkMuted).buttonStyle(PressStyle(scale: 0.95))
             }
             ScrollView(.horizontal) {
@@ -395,7 +395,7 @@ struct ProfileView: View {
                         } label: { Label("Delete", systemImage: "trash") }.accessibilityIdentifier("MomentDelete")
                     }
                 }
-                .overlay { RoundedRectangle(cornerRadius: 16).stroke(Color(hex: "4f7cff"), lineWidth: 1.5).opacity(open ? 1 : 0) }
+                .overlay { RoundedRectangle(cornerRadius: 16).stroke(Theme.focus, lineWidth: 1.5).opacity(open ? 1 : 0) }
                 .animation(Motion.animation(Motion.snap, reduce: reduce), value: open)
                 .id(m.id)
                 .transition(tr(.scale(scale: 0.96).combined(with: .opacity)))
@@ -479,7 +479,7 @@ private struct VoiceNote: View {
                     } label: {
                         Image(systemName: playing ? "pause.fill" : "play.fill").font(Theme.font(12)).foregroundStyle(.white)
                             .contentTransition(reduce ? .identity : .symbolEffect(.replace))
-                            .frame(width: 32, height: 32).background(Theme.night, in: .circle)
+                            .frame(width: 32, height: 32).background(Theme.night, in: .circle).hitArea(6, 6)
                     }
                     .buttonStyle(PressStyle(scale: 0.9)).accessibilityLabel(playing ? "Pause voice note" : "Play voice note")
                     HStack(spacing: 2) {
@@ -562,7 +562,7 @@ struct ProfileHero: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("hero")) } action: { nameBox = $0 }
                 Group {
                     Text(subtitle).font(Theme.font(13)).foregroundStyle(.white.opacity(0.85))
-                    Text(met).font(Theme.font(13)).foregroundStyle(Color(hex: "cccccc"))
+                    Text(met).font(Theme.font(13)).foregroundStyle(Theme.ground300)
                 }
                 .opacity(1 - 2 * p)
             }

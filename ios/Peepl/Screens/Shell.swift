@@ -123,7 +123,7 @@ struct RootView: View {
         ZStack {
             // page background lives outside the receding container, so it never scales, shifts or dims and reaches every edge
             Group {
-                if nav.tab == .mindmap { Color(hex: "ededed") } else { AuraBackground(light: true) }
+                if nav.tab == .mindmap { Theme.mapGround } else { AuraBackground(light: true) }
             }
             .ignoresSafeArea().transition(.opacity)
             .animation(Motion.animation(Motion.smooth, reduce: reduce), value: nav.tab)
@@ -175,10 +175,10 @@ struct RootView: View {
                 VStack {
                     Spacer()
                     HStack(spacing: 8) {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(hex: "d6f23c")).symbolEffect(.bounce, value: toast)
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.lime).symbolEffect(.bounce, value: toast)
                         Text(toast).foregroundStyle(.white).contentTransition(.opacity)
                         if let undo = nav.undo {
-                            Button("Undo", action: undo).font(Theme.font(15, .semibold)).foregroundStyle(Color(hex: "d6f23c"))
+                            Button("Undo", action: undo).font(Theme.font(15, .semibold)).foregroundStyle(Theme.lime)
                                 .padding(.leading, 6).accessibilityIdentifier("UndoButton").accessibilityLabel("Undo \(toast)")
                         }
                     }
@@ -285,7 +285,7 @@ private struct LayerHost: View {
                 .onGeometryChange(for: CGPoint.self) { let f = $0.frame(in: .named("host")); return CGPoint(x: f.midX, y: f.midY) } action: { xCenter = $0; syncOrigin() }
                 .onAppear { withAnimation(Motion.smooth.delay(0.15)) { glyphShown = true } }
                 .buttonStyle(PressStyle(scale: 0.92)).padding(.leading, 16)
-                .accessibilityLabel("Back")
+                .accessibilityLabel("Close").accessibilityIdentifier("Back")
             }
         }
         .coordinateSpace(name: "host")

@@ -57,7 +57,7 @@ private struct DemoNote: View {
     /// A pointer that glides to "Jorden" once the note is done and taps it as the typing starts.
     private var cursor: some View {
         let on = stage == 3 || stage == 4
-        return Image(systemName: "cursorarrow").font(.system(size: 24)).foregroundStyle(Theme.ink)
+        return Image(systemName: "cursorarrow").font(Theme.font(24)).foregroundStyle(Theme.ink)
             .shadow(color: .white, radius: 1)
             .scaleEffect(stage == 4 ? 0.85 : 1)
             .offset(x: on ? 8 : 70, y: on ? 14 : 60).opacity(on ? 1 : 0)
@@ -75,7 +75,7 @@ private struct DemoPersonCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Jordan Lee").font(Theme.font(20, .medium)).foregroundStyle(.white)
                 Text("Founder @ Voltcell, Brooklyn").font(Theme.font(15)).foregroundStyle(.white.opacity(0.85))
-                Text("Met Oct 2026").font(Theme.font(15)).foregroundStyle(Color(hex: "cccccc"))
+                Text("Met Oct 2026").font(Theme.font(15)).foregroundStyle(Theme.ground300)
             }
             Spacer()
             Image(systemName: "chevron.right").foregroundStyle(.white)
@@ -114,7 +114,7 @@ struct Step5Demo: View {
                                 .opacity(stage == 2 ? 1 : 0.4)
                             Spacer()
                             Image(systemName: "mic.fill").font(Theme.font(20)).foregroundStyle(stage == 2 ? .white : Theme.ink)
-                                .frame(width: 48, height: 48).background(stage == 2 ? Color(hex: "2F4FD0") : .white.opacity(0.7), in: Circle())
+                                .frame(width: 48, height: 48).background(stage == 2 ? Theme.voice : .white.opacity(0.7), in: Circle())
                         }
                     }
                     .padding(18).glass(24).tilted3D(10, layer: 1)

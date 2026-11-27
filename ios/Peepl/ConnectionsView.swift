@@ -94,7 +94,7 @@ private struct Row: View {
         HStack(spacing: 12) {
             Avatar(id: person.id, size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(person.name).font(Theme.font(16, .medium)).foregroundStyle(Theme.ink)
+                Text(person.name).font(Theme.font(16, .medium)).foregroundStyle(Theme.ink).lineLimit(1)
                 Text(person.subtitle)
                     .font(Theme.font(13)).foregroundStyle(Theme.inkMuted).lineLimit(1)
             }
@@ -103,7 +103,7 @@ private struct Row: View {
             Image(systemName: "chevron.right").font(Theme.font(13, .semibold)).foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 16)
-        .frame(height: 70)
+        .frame(minHeight: 70)
         .glass(20)
     }
 }
@@ -124,11 +124,11 @@ struct EmptyPeople: View {
             }
             .buttonStyle(PressStyle(scale: 0.95)).padding(.top, 6)
             Button { Seed.loadSamples(context) } label: {
-                Text("Try with sample people").font(Theme.font(14)).foregroundStyle(Theme.inkMuted)
+                Text("Try with sample people").font(Theme.font(14)).foregroundStyle(Theme.inkMuted).hitArea(16, 7)
             }
             .buttonStyle(PressStyle(scale: 0.95)).padding(.top, 4)
             Button { importing = true } label: {
-                Text("Restore from a backup file").font(Theme.font(14)).foregroundStyle(Theme.inkMuted)
+                Text("Restore from a backup file").font(Theme.font(14)).foregroundStyle(Theme.inkMuted).hitArea(16, 7)
             }
             .buttonStyle(PressStyle(scale: 0.95)).padding(.top, 4)
         }

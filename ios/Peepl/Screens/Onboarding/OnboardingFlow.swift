@@ -80,7 +80,7 @@ struct OnboardingFlow: View {
             Group {
                 if OnboardingState.canBack(step) {
                     Button { go(OnboardingState.back(step)) } label: {
-                        HStack(spacing: 2) { Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold)); Text("Back") }
+                        HStack(spacing: 2) { Image(systemName: "chevron.left").font(Theme.font(14, .semibold)); Text("Back") }
                             .font(Theme.font(15, .medium)).foregroundStyle(fg).frame(minHeight: 44)
                     }
                     .buttonStyle(PressStyle()).accessibilityLabel("Back").accessibilityIdentifier("onboardingBack")
