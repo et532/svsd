@@ -1,6 +1,6 @@
 # Peepl iOS: data safety and everyday features
 
-Written 2026-11-26 from the code on `main`. **Status: proposed; Phase 0, 1 and 2 done 2026-11-26, Phase 3 done 2026-11-27, rest not built (Phase 4 pure logic is built and validated, not wired).** Covers batches 1 and 2.
+Written 2026-11-26 from the code on `main`. **Status: proposed; Phase 0, 1 and 2 done 2026-11-26, Phase 3 done 2026-11-27, Phase 4 done 2026-11-28 (screenshots reviewed and approved by the user 2026-11-28), rest not built.** Covers batches 1 and 2.
 
 ## 1. Scope
 
@@ -38,7 +38,7 @@ Written 2026-11-26 from the code on `main`. **Status: proposed; Phase 0, 1 and 2
 | Note names someone you have | Ask: **Add to their profile** or **New profile**. Adding does not reset the reach-out clock. |
 | Same case inside a several-person note | Add that part to the existing profile and say so on the result screen |
 | Delete a moment, to-do or tag | No confirmation; **Undo** for 5 seconds (longer with VoiceOver) |
-| Delete a person, or merge | Confirmation, no undo |
+| Delete a person, or merge | Confirmation. Deleting a person also has Undo after it (design audit item 14, approved by the user 2026-11-28); merge has none |
 | First-meeting moment | Can be edited, not deleted (the "Met" date comes from it) |
 | Past dates read from a note | First sentence only; conservative phrases; the toast shows the date used |
 | Reminder choices | Auto (today's 30 / 60 / 120 days), 2 weeks, 1 month, 3 months, 6 months, Never |
@@ -125,6 +125,8 @@ Tests include traps: "ask about her trip last year" (second sentence), "see him 
 
 **J. Important dates.** A Dates section on the profile (add, edit, delete with undo) and **Coming up** on Connections (next 14 days, 5 at most). A pure function computes the next occurrence.
 Tests: today, tomorrow, year wrap, 29 February, optional year; deleted with the person; in backups; **absent from what `AIClient.facts` sends**. UI: add a date for today and see it under Coming up.
+
+**Phase 4 done 2026-11-28** (screenshots reviewed and approved by the user 2026-11-28). Existing tests changed: none on purpose; test-only waits added to `M5FlowUITests.testTypedAddOutlinesNames` (waitForExistence 15 s instead of an immediate `.exists`). New: `M4UITests`, `M4ProfileUITests`, `KeyDatesTests`, `KeyDateStoreTests`, plus tests for dated moments, Remind me and the leap-day rule. Suites on the M4 head f833185: unit 265 pass / 1 skip, PeeplUI 40/40. On the combined head 487e060 (after the design-audit merge): unit 266 pass / 1 skip; PeeplUI NOT completed: `M5FlowUITests.testProfileTodoTagConnectionsDelete` hung in its unbounded Back loop (`M5FlowUITests.swift:113`), cause unknown, suspected the new grow-in profile close. **Open item.**
 
 ### Phase 5: find and tidy
 
