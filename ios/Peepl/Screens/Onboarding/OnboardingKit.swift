@@ -20,7 +20,7 @@ struct Tilted3D: ViewModifier {
         let swing = reduce ? 0.0 : (up ? 1.0 : -1.0)
         content
             .shadow(color: .black.opacity(on ? 0.06 + 0.02 * swing : 0), radius: 3, y: 2)
-            .shadow(color: Color(hex: "3b2a5e").opacity(on ? 0.2 + 0.03 * swing + 0.05 * lift : 0), radius: 26 + 16 * lift, y: 18 + 10 * lift)
+            .shadow(color: Theme.shade.opacity(on ? 0.2 + 0.03 * swing + 0.05 * lift : 0), radius: 26 + 16 * lift, y: 18 + 10 * lift)
             .rotation3DEffect(.degrees(on ? degrees : degrees + 15), axis: (x: 1, y: 0.3, z: 0), perspective: 0.6)
             .rotation3DEffect(.degrees(swing * 1.5), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
             .offset(y: on ? swing * 5 * Self.parallax(layer) : 40)
@@ -44,7 +44,7 @@ struct FloatLayer: ViewModifier {
     func body(content: Content) -> some View {
         let swing = reduce ? 0.0 : (up ? 1.0 : -1.0)
         content
-            .shadow(color: Color(hex: "3b2a5e").opacity(0.16 + 0.03 * swing), radius: 12 + 6 * Double(layer), y: 6 + 6 * Double(layer))
+            .shadow(color: Theme.shade.opacity(0.16 + 0.03 * swing), radius: 12 + 6 * Double(layer), y: 6 + 6 * Double(layer))
             .offset(y: swing * 5 * Tilted3D.parallax(layer))
             .onAppear { if !reduce { withAnimation(Motion.idleFloat.delay(0.9 + 0.4 * Double(layer))) { up = true } } }
     }

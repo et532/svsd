@@ -16,7 +16,7 @@ struct AskBar: View {
                         Image(systemName: "chevron.left").font(Theme.font(12, .semibold))
                         Text(f.name).font(Theme.font(13, .medium))
                     }
-                    .foregroundStyle(.white).padding(.leading, 10).padding(.trailing, 14).frame(height: 34).background(Theme.night, in: .capsule)
+                    .foregroundStyle(.white).padding(.leading, 10).padding(.trailing, 14).frame(height: 34).background(Theme.night, in: .capsule).hitArea(0, 5)
                 }
                 .buttonStyle(PressStyle(scale: 0.95))
                 .accessibilityLabel("Back to \(f.name)")
@@ -27,11 +27,12 @@ struct AskBar: View {
                     Text("\(f.label) · \(f.ids.count)").font(Theme.font(14, .medium)).foregroundStyle(Theme.ink)
                     Button { nav.showFilter = nil } label: {
                         Image(systemName: "xmark").font(Theme.font(12, .semibold)).foregroundStyle(Theme.ink)
+                            .frame(width: 36, height: 36).contentShape(.rect).hitArea(0, 4)
                     }
                     .buttonStyle(PressStyle(scale: 0.85))
                     .accessibilityLabel("Clear filter")
                 }
-                .padding(.horizontal, 16).frame(height: 36)
+                .padding(.leading, 16).padding(.trailing, 4).frame(height: 36) // trailing 4 + the 36 pt x keeps the glyph where it was
                 .pastel(in: Capsule())
                 .transition(slide)
             }
@@ -39,7 +40,7 @@ struct AskBar: View {
         }
         .padding(.horizontal, 16)
         .background(alignment: .bottom) {
-            LinearGradient(colors: [.clear, Color(hex: "3b2a5e").opacity(0.45)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Theme.shade.opacity(0), Theme.shade.opacity(0.45)], startPoint: .top, endPoint: .bottom)
                 .frame(height: 170).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
         }
         .opacity(covered ? 0 : 1).offset(y: covered && !reduce ? 24 : 0).allowsHitTesting(!covered)

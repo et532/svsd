@@ -9,12 +9,22 @@ extension Color {
 }
 
 // Tokens from DESIGN-FOUNDATION.md / the web app's :root. The app uses off-white, never the old cream.
+// Palette (2026-11-27, user's call): neutrals tinted toward the ink's lavender, `night` for primary buttons,
+// one blue `accent` for active / recording / open states, and `lime` only for the success toast.
 enum Theme {
-    static let bg = Color(hex: "f4f4f4")
+    static let bg = Color(hex: "f4f3f6")
     static let ink = Color(hex: "16121c")
     static let inkMuted = Color(hex: "5b5361")
     static let night = Color(hex: "1c1522")
     static let pressed = Color(red: 22 / 255, green: 18 / 255, blue: 28 / 255).opacity(0.08)
+    static let surface = Color(hex: "faf7ff") // pastel card / button fill
+    static let edge = Color(hex: "e6def5") // pastel hairline
+    static let shade = Color(hex: "3b2a5e") // lavender-dark: bottom gradients, soft shadows
+    static let lavender = Color(hex: "eee7fb") // text boxes (Composer)
+    static let mapGround = Color(hex: "edecf0") // mindmap / Add / Find ground
+    static let ground300 = Color(hex: "cdcbd1") // "Met ..." line on dark heroes
+    static let lime = Color(hex: "d6f23c") // toast check and Undo
+    static let accent = Color(hex: "2F4FD0") // the one blue (the aura's): open moment, recording waveform
 }
 
 extension View {
@@ -24,10 +34,15 @@ extension View {
     }
 
     /// Soft pastel surface (replaces Liquid Glass everywhere): a light lavender-white fill, a faint edge and a soft lavender shadow.
-    func pastel<S: InsettableShape>(in shape: S, tint: Color = Color(hex: "faf7ff").opacity(0.92)) -> some View {
+    func pastel<S: InsettableShape>(in shape: S, tint: Color = Theme.surface.opacity(0.92)) -> some View {
         background { shape.fill(tint) }
-            .overlay { shape.strokeBorder(Color(hex: "e6def5"), lineWidth: 1) }
+            .overlay { shape.strokeBorder(Theme.edge, lineWidth: 1) }
             .shadow(color: Color(hex: "9c88c9").opacity(0.18), radius: 10, y: 4)
+    }
+
+    /// Grows the tap area to `h` / `v` points on each side without moving anything, for controls drawn smaller than 44 pt.
+    func hitArea(_ h: CGFloat = 0, _ v: CGFloat) -> some View {
+        padding(.horizontal, h).padding(.vertical, v).contentShape(.rect).padding(.horizontal, -h).padding(.vertical, -v)
     }
 }
 

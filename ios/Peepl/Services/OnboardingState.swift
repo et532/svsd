@@ -28,11 +28,11 @@ enum OnboardingState {
     /// Section 5: contextual tips, each shown once, one at a time. Declared in priority order.
     static let tipsKey = "peepl.tipsSeen"
     enum Tip: String, CaseIterable {
-        case askBar, mindmapDot, reachOut
+        case mindmapDot, askBar, reachOut // the map's own tip first: it is the one place it applies (2026-11-27)
         var message: String {
             switch self {
             case .askBar: "Ask in your own words, like climbing buddy."
-            case .mindmapDot: "Tap a dot to see who they know."
+            case .mindmapDot: "Tap someone to see who they know."
             case .reachOut: "These are people you have not talked to in a while."
             }
         }

@@ -74,6 +74,15 @@ struct MindmapView: View {
                             Canvas { ctx, sz in draw(&ctx, sz, now: tl.date.timeIntervalSinceReferenceDate) }
                                 .contentShape(Rectangle())
                                 .gesture(drag.simultaneously(with: pinch))
+                                // the graph is drawn, so VoiceOver gets one element per person; activating one selects them like a tap
+                                .accessibilityElement(children: .contain)
+                                .accessibilityLabel("Mindmap of \(people.count) people")
+                                .accessibilityChildren {
+                                    ForEach(people) { p in
+                                        Rectangle().accessibilityLabel(p.name).accessibilityValue(p.subtitle).accessibilityAddTraits(.isButton)
+                                            .accessibilityAction { model.focus = nil; model.select(p.id); selectedId = p.id; paused = false }
+                                    }
+                                }
                             if let id = selectedId, let person = people.first(where: { $0.id == id }),
                                let at = model.place(id, size: size) {
                                 // top-anchored: 14 pt under the disc, ~52 pt tall pill
@@ -130,7 +139,7 @@ struct MindmapView: View {
         let pos = nodes.indices.map { m.drawnPosition($0, size: sz) }
         let screen = CGRect(origin: .zero, size: sz).insetBy(dx: -pad, dy: -pad)
 
-        ctx.fill(Path(CGRect(origin: .zero, size: sz)), with: .color(Color(hex: "ededed")))
+        ctx.fill(Path(CGRect(origin: .zero, size: sz)), with: .color(Theme.mapGround))
         drawOrbs(&ctx, m)
         let sel = m.selected != nil, focus = m.focus, reduceM = m.reduceMotion
         var linkNo: [String: Int] = [:]   // which of a new person's links this is, for the staggered draw-in

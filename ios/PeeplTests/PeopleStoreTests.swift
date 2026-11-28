@@ -151,6 +151,25 @@ final class PeopleStoreTests: XCTestCase {
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Todo>()), 0)
     }
 
+    func testUndoDeleteBringsBackTheirThingsLinksAndNotes() throws {
+        let ctx = ModelContext(try makeContainer())
+        let sam = make(ctx)
+        PeopleStore.addMoment(to: sam, note: "Caught up with Sam. Need to send him the map.", in: ctx)
+        let noteB = "Met Bea Ortiz at a book club, editor at Kiln"
+        let bea = PeopleStore.createPerson(Capture.parsePerson(noteB, people: []), note: noteB, in: ctx, mutualOf: sam.id)
+        bea.mutualNotes[sam.id] = "from the pickleball meetup"
+        let (moments, todos) = (sam.moments.count, sam.todos.count)
+        let snapshot = BackupFile(people: [sam]), notes = PeopleStore.notesAbout(sam.id, in: [sam, bea])
+
+        PeopleStore.delete([sam], in: ctx)
+        PeopleStore.undoDelete(snapshot, notes: notes, in: ctx)
+
+        let back = try XCTUnwrap(try ctx.fetch(FetchDescriptor<Person>()).first { $0.id == snapshot.people[0].id })
+        XCTAssertEqual(back.moments.count, moments); XCTAssertEqual(back.todos.count, todos)
+        XCTAssertEqual(back.knows, [bea.id]); XCTAssertEqual(bea.knows, [back.id])
+        XCTAssertEqual(bea.mutualNotes[back.id], "from the pickleball meetup")
+    }
+
     func testNewTodoSortsLastEvenWithEarlierId() throws {
         let ctx = ModelContext(try makeContainer())
         let p = make(ctx)

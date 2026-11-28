@@ -92,12 +92,12 @@ private struct MeetWhereStep: View {
                     let on = picks.contains(c)
                     Button { withAnimation(Motion.snap) { if on { picks.removeAll { $0 == c } } else { picks.append(c) } } } label: {
                         HStack(spacing: 6) {
-                            if on { Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).transition(.scale) }
+                            if on { Image(systemName: "checkmark").font(Theme.font(13, .semibold)).transition(.scale) }
                             Text(c.chip).font(Theme.font(15, .medium))
                         }
                         .foregroundStyle(on ? .white : Theme.ink).padding(.horizontal, 16).frame(minHeight: 48)
                         .background { if on { Capsule().fill(Theme.night) } }
-                        .pastel(in: Capsule(), tint: on ? .clear : Color(hex: "faf7ff").opacity(0.92))
+                        .pastel(in: Capsule(), tint: on ? .clear : Theme.surface.opacity(0.92))
                     }
                     .buttonStyle(PressStyle(scale: 0.96))
                     .accessibilityAddTraits(on ? [.isSelected] : [])
@@ -129,7 +129,7 @@ private struct PrivacyStep: View {
 
     private func row(_ symbol: String, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(Theme.ink).frame(width: 26).padding(.top, 2)
+            Image(systemName: symbol).font(Theme.font(18)).foregroundStyle(Theme.ink).frame(width: 26).padding(.top, 2)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Theme.font(17, .medium)).foregroundStyle(Theme.ink)
                 Text(detail).font(Theme.font(15)).foregroundStyle(Theme.inkMuted)

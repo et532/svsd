@@ -2,7 +2,7 @@ import SwiftUI
 
 enum Motion {
     static let snap   = Animation.snappy(duration: 0.28)                         // toggles, chips, small state
-    static let smooth = Animation.smooth(duration: 0.4)                          // content swaps, expand/collapse
+    static let smooth = Animation.smooth(duration: 0.3)                          // content swaps, expand/collapse
     static let pop    = Animation.spring(response: 0.45, dampingFraction: 0.72)  // pop-ins, blob, toast
     static let layer  = Animation.spring(response: 0.5, dampingFraction: 0.9)    // screen push/pop
     static let ease     = Animation.timingCurve(0.42, 0, 0.58, 1, duration: 0.4)  // ease-in-out for things that move

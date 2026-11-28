@@ -78,10 +78,10 @@ struct Composer: View {
                 Text("Peepl listens only while you hold the mic, to turn your voice into a note.").font(Theme.font(14)).foregroundStyle(Theme.ink)
                 HStack(spacing: 10) {
                     Button { choosePrimer(allow: true) } label: {
-                        Text("Allow microphone").font(Theme.font(14, .medium)).foregroundStyle(.white).padding(.horizontal, 14).frame(height: 40).background(Theme.night, in: .capsule)
+                        Text("Allow microphone").font(Theme.font(14, .medium)).foregroundStyle(.white).padding(.horizontal, 14).frame(height: 44).background(Theme.night, in: .capsule)
                     }
                     Button { choosePrimer(allow: false) } label: {
-                        Text("Type instead").font(Theme.font(14, .medium)).foregroundStyle(Theme.ink).padding(.horizontal, 14).frame(height: 40)
+                        Text("Type instead").font(Theme.font(14, .medium)).foregroundStyle(Theme.ink).padding(.horizontal, 14).frame(height: 44)
                     }
                 }
             }
@@ -90,7 +90,7 @@ struct Composer: View {
         if micOff {
             HStack {
                 Text("Microphone is off. You can type instead, or turn it on in Settings.").font(Theme.font(13)).foregroundStyle(Theme.inkMuted)
-                Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+                Button { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } label: { Text("Open Settings").hitArea(0, 12) }
                     .font(Theme.font(13, .medium)).foregroundStyle(Theme.ink)
             }
             .padding(.horizontal, 6).padding(.top, 8)
@@ -103,19 +103,19 @@ struct Composer: View {
                 Button { voice.stop() } label: {
                     Image(systemName: "stop.fill").font(Theme.font(16)).foregroundStyle(.white)
                         .symbolEffect(.pulse, isActive: !reduce) // listening
-                        .frame(width: 40, height: 40).background(Theme.night, in: .circle)
+                        .frame(width: 40, height: 40).background(Theme.night, in: .circle).hitArea(2, 2)
                 }
                 .buttonStyle(PressStyle(scale: 0.9)).accessibilityLabel("Stop").transition(swap)
             } else {
                 Button { listen() } label: {
-                    Image(systemName: "mic").font(Theme.font(18)).foregroundStyle(Theme.ink).frame(width: 40, height: 40)
+                    Image(systemName: "mic").font(Theme.font(18)).foregroundStyle(Theme.ink).frame(width: 40, height: 40).hitArea(2, 2)
                 }
                 .buttonStyle(PressStyle(scale: 0.9)).accessibilityLabel("Voice").transition(swap)
             }
             if !trimmed.isEmpty {
                 Button { sends += 1; onSend(trimmed); text = ""; voice.reset(); plain = true } label: {
                     Image(systemName: "arrow.up").font(Theme.font(16, .semibold)).foregroundStyle(.white)
-                        .frame(width: 40, height: 40).background(Theme.night, in: .circle)
+                        .frame(width: 40, height: 40).background(Theme.night, in: .circle).hitArea(2, 2)
                 }
                 .buttonStyle(PressStyle(scale: 0.9)).accessibilityLabel("Send").transition(.scale.combined(with: .opacity))
             }
@@ -123,7 +123,7 @@ struct Composer: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 3)
         .frame(minHeight: tall ? 84 : nil)
-        .pastel(in: RoundedRectangle(cornerRadius: 26), tint: Color(hex: "eee7fb"))
+        .pastel(in: RoundedRectangle(cornerRadius: 26), tint: Theme.lavender)
         .overlay { // focus: a faint border
             RoundedRectangle(cornerRadius: 26).stroke(Theme.ink.opacity(focused ? 0.18 : 0), lineWidth: 1).allowsHitTesting(false)
         }

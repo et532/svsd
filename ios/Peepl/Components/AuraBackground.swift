@@ -1,13 +1,13 @@
 import SwiftUI
 
 /// The web's "Aura": four soft color orbs on a light grey ground that drift slowly (aura.ts, Figma "Disc study").
-/// `light` is the Connections list (ground #f4f4f4, orbs 80% color); the mindmap draws its own orbs so they can move to groups.
+/// `light` is the Connections list (ground Theme.bg, orbs 80% color); the mindmap draws its own orbs so they can move to groups.
 struct AuraBackground: View {
     var light = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let ground = light ? Color(hex: "f4f4f4") : Color(hex: "ededed")
+        let ground = light ? Theme.bg : Theme.mapGround
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { tl in
             Canvas { ctx, size in
                 // grain sits under the orbs, over the ground (web: Texture/Grain)

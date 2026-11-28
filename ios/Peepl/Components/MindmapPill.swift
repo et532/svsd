@@ -9,7 +9,7 @@ struct MindmapPill: View {
 
     var body: some View {
         let sub = person.subtitle
-        Button { nav.push(.profile(person.id)) } label: {
+        ProfileLink(id: person.id, scale: 0.96) {
             HStack(spacing: 12) {
                 Avatar(id: person.id, size: 36)
                 VStack(alignment: .leading, spacing: 0) {
@@ -19,10 +19,8 @@ struct MindmapPill: View {
                 Image(systemName: "chevron.right").font(Theme.font(19)).foregroundStyle(Theme.inkMuted)
             }
             .padding(.vertical, 8).padding(.horizontal, 16)
-            .background(.white.opacity(0.8), in: .capsule)
             .pastel(in: Capsule())
         }
-        .buttonStyle(PressStyle(scale: 0.96))
         .scaleEffect(shown || reduce ? 1 : 0.92, anchor: .top)
         .opacity(shown ? 1 : 0)
         .onAppear { withAnimation(Motion.animation(Motion.pop, reduce: reduce)) { shown = true } }
