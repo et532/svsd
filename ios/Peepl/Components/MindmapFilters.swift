@@ -24,7 +24,6 @@ struct MindmapFilters: View {
             .pastel(in: Capsule())
         }
         .buttonStyle(PressStyle(scale: 0.96))
-        .sensoryFeedback(.selection, trigger: selection)
         .accessibilityLabel("Filters").accessibilityValue("Group by \(selection.rawValue)")
     }
 }

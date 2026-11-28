@@ -11,7 +11,7 @@ struct Waveform: View {
         TimelineView(.animation) { ctx in
             HStack(spacing: 3) {
                 ForEach(history.indices, id: \.self) { i in
-                    Capsule().fill(Theme.voice).frame(width: 3, height: 4 + CGFloat(history[i]) * 28)
+                    Capsule().fill(Theme.accent).frame(width: 3, height: 4 + CGFloat(history[i]) * 28)
                 }
             }
             .frame(height: 36)

@@ -74,9 +74,15 @@ struct MindmapView: View {
                             Canvas { ctx, sz in draw(&ctx, sz, now: tl.date.timeIntervalSinceReferenceDate) }
                                 .contentShape(Rectangle())
                                 .gesture(drag.simultaneously(with: pinch))
-                                // the graph is drawn, so VoiceOver gets one summary; the Connections tab lists the same people
-                                .accessibilityElement().accessibilityLabel("Mindmap of \(people.count) people")
-                                .accessibilityHint("Switch to Connections to go through them one by one.")
+                                // the graph is drawn, so VoiceOver gets one element per person; activating one selects them like a tap
+                                .accessibilityElement(children: .contain)
+                                .accessibilityLabel("Mindmap of \(people.count) people")
+                                .accessibilityChildren {
+                                    ForEach(people) { p in
+                                        Rectangle().accessibilityLabel(p.name).accessibilityValue(p.subtitle).accessibilityAddTraits(.isButton)
+                                            .accessibilityAction { model.focus = nil; model.select(p.id); selectedId = p.id; paused = false }
+                                    }
+                                }
                             if let id = selectedId, let person = people.first(where: { $0.id == id }),
                                let at = model.place(id, size: size) {
                                 // top-anchored: 14 pt under the disc, ~52 pt tall pill

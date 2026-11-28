@@ -214,7 +214,7 @@ House tokens:
 ## 5. After onboarding: contextual tips (each shown once)
 
 Small `.glass()` callout with an arrow, dismiss on tap or on doing the thing; ids stored in `peepl.tipsSeen`. Built in `Components/TipCallout.swift` (does not exist yet in the code: T4 creates it; the first-run coach in section 6a reuses it with a longer body).
-- `mindmapDot`: first time the Mindmap tab is shown with 2 or more people. Copy: "Tap a dot to see who they know."
+- `mindmapDot`: first time the Mindmap tab is shown with 2 or more people. Copy: "Tap someone to see who they know." Shown before the ask-bar tip when both are due (2026-11-27).
 - `askBar`: first time the list or mindmap is shown with 1 or more people, after the Add layer is closed. Copy: "Ask in your own words, like climbing buddy."
 - `reachOut`: the first time the Reach out section appears on Connections (`Services/Nudges.swift`, `ConnectionsView`). Copy: "These are people you have not talked to in a while."
 - Never two tips at once; never during Add / Find / a profile; not shown while replaying onboarding; never while the first-run coach is showing. Settings gets a row "How Peepl works" (Section "About" or above it) that re-opens the flow.

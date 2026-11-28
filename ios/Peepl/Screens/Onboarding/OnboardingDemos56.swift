@@ -114,7 +114,7 @@ struct Step5Demo: View {
                                 .opacity(stage == 2 ? 1 : 0.4)
                             Spacer()
                             Image(systemName: "mic.fill").font(Theme.font(20)).foregroundStyle(stage == 2 ? .white : Theme.ink)
-                                .frame(width: 48, height: 48).background(stage == 2 ? Theme.voice : .white.opacity(0.7), in: Circle())
+                                .frame(width: 48, height: 48).background(stage == 2 ? Theme.accent : .white.opacity(0.7), in: Circle())
                         }
                     }
                     .padding(18).glass(24).tilted3D(10, layer: 1)

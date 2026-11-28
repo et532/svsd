@@ -51,7 +51,7 @@ struct SettingsView: View {
                         do { shareURL = try BackupFile.export(people: people); lastShared = shareURL; BackupReminder.recordBackup(count: people.count) } catch { nav.say("Could not make the backup: \(error.localizedDescription)") }
                     }
                     Button("Restore") { importing = true }
-                    Text("Everyone you add stays on this device. Back up saves them to one file.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Everyone you add stays on this device. Back up saves them to one file.").font(Theme.font(13)).foregroundStyle(Theme.inkMuted)
                 }
                 Section {
                     Text(LocalAI.statusLine(reason: aiReason).title)
@@ -76,9 +76,10 @@ struct SettingsView: View {
                 Section("About") {
                     Button("How Peepl works") { nav.replaying = true; replay = true }
                     LabeledContent("Version", value: version)
-                    Text("Your people stay on this phone unless you turn on AI help from OpenAI above. Voice notes are never sent to OpenAI. They are turned into text by Apple: on this phone when your language supports it, otherwise Apple may process the audio on its servers. Nothing is shared with other users.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Your people stay on this phone unless you turn on AI help from OpenAI above. Voice notes are never sent to OpenAI. They are turned into text by Apple: on this phone when your language supports it, otherwise Apple may process the audio on its servers. Nothing is shared with other users.").font(Theme.font(13)).foregroundStyle(Theme.inkMuted)
                 }
             }
+            .font(Theme.font(16)).tint(Theme.night)
             .onAppear { if openAI && !Consent.agreed { openAI = false } }
             .sheet(isPresented: $askConsent) {
                 ConsentView(onAgree: { Consent.agree(); openAI = true; askConsent = false }, onCancel: { askConsent = false })

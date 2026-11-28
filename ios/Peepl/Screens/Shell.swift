@@ -38,6 +38,15 @@ struct PeopleFilter: Equatable { var ids: [String]; var label: String }
     /// How far the top profile's edge swipe has gone (0...1), so the page under it follows the finger.
     var dragProgress: CGFloat = 0
     private var toastTask: Task<Void, Never>?
+    /// Push key -> the global frame that profile grew out of; it shrinks back there when it closes.
+    var growFrom: [Int: CGRect] = [:]
+    /// The layers' container in global coordinates (grow frames are global, the transition draws in the container's space).
+    @ObservationIgnored var hostFrame = CGRect.zero
+    /// Opens a profile growing out of `frame` (the row or card that was tapped).
+    func open(_ id: String, from frame: CGRect) {
+        push(.profile(id))
+        if frame.width > 0, layers.last == .profile(id), let k = keys.last { growFrom[k] = frame }
+    }
 
     func push(_ l: Layer) { if layers.last != l { dragProgress = 0; layers.append(l) } } // a double tap must not stack the same screen twice
     /// Resigning in the same transaction as the removal makes the system keyboard slide down with the layer's shrink, not after it.
@@ -56,6 +65,8 @@ struct PeopleFilter: Equatable { var ids: [String]; var label: String }
         showFilter?.ids.removeAll { $0 == id }
         if showFilter?.ids.isEmpty == true { showFilter = nil }
     }
+    /// People whose delete was undone before their profile finished closing (ProfileView deletes on disappear).
+    @ObservationIgnored var undoneDeletes: Set<String> = []
     /// Set while the toast offers Undo; tapping it runs this.
     var undo: (() -> Void)?
     /// The delete whose Undo toast is showing: hidden already, really deleted by `commitPending`.
@@ -161,7 +172,7 @@ struct RootView: View {
             ForEach(Array(zip(nav.keys, nav.layers).enumerated()), id: \.element.0) { i, entry in
                 let layer = entry.1
                 LayerHost(layer: layer)
-                    .transition(reduce ? .opacity : layer.isProfile ? AnyTransition.move(edge: .trailing) : AnyTransition.asymmetric(insertion: AnyTransition(RevealTransition(origin: nav.revealOrigin)), removal: AnyTransition(RevealTransition(origin: nav.closeOrigin))))
+                    .transition(reduce ? .opacity : layer.isProfile ? (nav.growFrom[entry.0].map { AnyTransition(GrowTransition(from: $0.offsetBy(dx: -nav.hostFrame.minX, dy: -nav.hostFrame.minY), to: CGRect(origin: CGPoint(x: -nav.hostFrame.minX, y: -nav.hostFrame.minY), size: UIScreen.main.bounds.size))) } ?? .move(edge: .trailing)) : AnyTransition.asymmetric(insertion: AnyTransition(RevealTransition(origin: nav.revealOrigin)), removal: AnyTransition(RevealTransition(origin: nav.closeOrigin))))
                     .zIndex(Double(i) + 1)
             }
             if showOnboarding {
@@ -178,7 +189,7 @@ struct RootView: View {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.lime).symbolEffect(.bounce, value: toast)
                         Text(toast).foregroundStyle(.white).contentTransition(.opacity)
                         if let undo = nav.undo {
-                            Button("Undo", action: undo).font(Theme.font(15, .semibold)).foregroundStyle(Theme.lime)
+                            Button(action: undo) { Text("Undo").hitArea(8, 12) }.font(Theme.font(15, .semibold)).foregroundStyle(Theme.lime)
                                 .padding(.leading, 6).accessibilityIdentifier("UndoButton").accessibilityLabel("Undo \(toast)")
                         }
                     }
@@ -191,6 +202,7 @@ struct RootView: View {
                 .zIndex(1000)
             }
         }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { nav.hostFrame = $0 }
         .overlayPreferenceValue(CoachAnchorKey.self) { anchor in
             GeometryReader { g in
                 if coach, let anchor {
@@ -291,10 +303,13 @@ private struct LayerHost: View {
         .coordinateSpace(name: "host")
         .onGeometryChange(for: CGSize.self) { $0.size } action: { hostSize = $0; syncOrigin() }
         .offset(x: dragX)
-        // Swipe in from the left edge: the profile follows the finger and the page under it shows through.
+        // Swipe in from the left edge: the layer follows the finger and the page under it shows through.
         // Past 20% of the width it leaves; less, and it springs back.
         .simultaneousGesture(DragGesture(minimumDistance: 10, coordinateSpace: .global).onChanged { v in
-            if !edgeDrag, dragX == 0, v.startLocation.x < 28, v.translation.width > abs(v.translation.height) { edgeDrag = true }
+            if !edgeDrag, dragX == 0, v.startLocation.x < 28, v.translation.width > abs(v.translation.height) {
+                edgeDrag = true
+                if let k = nav.keys.last { nav.growFrom[k] = nil } // swiped away: it slides off, it doesn't shrink back into the row
+            }
             if edgeDrag { dragX = max(0, v.translation.width); nav.dragProgress = min(1, dragX / UIScreen.main.bounds.width) }
         }.onEnded { v in
             guard edgeDrag else { return }
@@ -305,6 +320,6 @@ private struct LayerHost: View {
             } else {
                 withAnimation(.spring(duration: 0.3)) { dragX = 0; nav.dragProgress = 0 }
             }
-        }, including: layer.isProfile ? .all : .subviews)
+        }, including: .all) // Add / Find close with the same edge swipe
     }
 }

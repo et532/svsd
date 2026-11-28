@@ -108,14 +108,14 @@ final class PlopTests: XCTestCase {
     func testTipsShowOnceInOrderAndRespectBlockers() {
         let d = suite()
         var c = OnboardingState.TipContext(people: 3, mindmapTab: true, reachOutVisible: true)
-        XCTAssertEqual(OnboardingState.tipToShow(c, defaults: d), .askBar)
+        XCTAssertEqual(OnboardingState.tipToShow(c, defaults: d), .mindmapDot) // on the mindmap its own tip comes first
         for blocked in [{ c.layersEmpty = false }, { c.replaying = true }, { c.coachShowing = true }, { c.onboardingShowing = true }] as [() -> Void] {
             blocked(); XCTAssertNil(OnboardingState.tipToShow(c, defaults: d))
             c = OnboardingState.TipContext(people: 3, mindmapTab: true, reachOutVisible: true)
         }
-        OnboardingState.markTipSeen(.askBar, defaults: d)
-        XCTAssertEqual(OnboardingState.tipToShow(c, defaults: d), .mindmapDot)
         OnboardingState.markTipSeen(.mindmapDot, defaults: d)
+        XCTAssertEqual(OnboardingState.tipToShow(c, defaults: d), .askBar)
+        OnboardingState.markTipSeen(.askBar, defaults: d)
         XCTAssertNil(OnboardingState.tipToShow(c, defaults: d)) // reachOut is for Connections
         c.mindmapTab = false
         XCTAssertEqual(OnboardingState.tipToShow(c, defaults: d), .reachOut)
@@ -127,7 +127,7 @@ final class PlopTests: XCTestCase {
         let d = suite()
         XCTAssertNil(OnboardingState.tipToShow(.init(people: 0, mindmapTab: true), defaults: d))
         OnboardingState.markTipSeen(.askBar, defaults: d)
-        XCTAssertNil(OnboardingState.tipToShow(.init(people: 1, mindmapTab: true), defaults: d)) // a dot tip needs two
+        XCTAssertNil(OnboardingState.tipToShow(.init(people: 1, mindmapTab: true), defaults: d)) // the map tip needs two
         XCTAssertEqual(OnboardingState.tipToShow(.init(people: 2, mindmapTab: true), defaults: d), .mindmapDot)
     }
 

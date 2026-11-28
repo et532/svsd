@@ -62,13 +62,13 @@ struct ConnectionsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Reach out").font(Theme.font(13, .medium)).foregroundStyle(Theme.inkMuted).padding(.leading, 4)
                             ForEach(dueAll.prefix(5), id: \.id) { p in
-                                Button { nav.push(.profile(p.id)) } label: { Row(person: p, due: true) }.buttonStyle(PressStyle(scale: 0.98))
+                                ProfileLink(id: p.id) { Row(person: p, due: true) }
                             }
                         }
                         .padding(.bottom, 8)
                     }
                     ForEach(Array(people.enumerated()), id: \.element.id) { i, p in
-                        let row = Button { nav.push(.profile(p.id)) } label: { Row(person: p, due: dueIds.contains(p.id)) }.buttonStyle(PressStyle(scale: 0.98))
+                        let row = ProfileLink(id: p.id) { Row(person: p, due: dueIds.contains(p.id)) }
                         if intro && i < 10 { row.appear(i) } else { row }
                     }
                 }
@@ -123,14 +123,16 @@ struct EmptyPeople: View {
                     .padding(.horizontal, 18).frame(height: 44).background(Theme.night, in: .capsule)
             }
             .buttonStyle(PressStyle(scale: 0.95)).padding(.top, 6)
-            Button { Seed.loadSamples(context) } label: {
-                Text("Try with sample people").font(Theme.font(14)).foregroundStyle(Theme.inkMuted).hitArea(16, 7)
+            VStack(spacing: 0) { // 44 pt each, touching, so neither tap area overlaps the other
+                Button { Seed.loadSamples(context) } label: {
+                    Text("Try with sample people").font(Theme.font(14)).foregroundStyle(Theme.inkMuted).padding(.horizontal, 16).frame(minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(PressStyle(scale: 0.95))
+                Button { importing = true } label: {
+                    Text("Restore from a backup file").font(Theme.font(14)).foregroundStyle(Theme.inkMuted).padding(.horizontal, 16).frame(minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(PressStyle(scale: 0.95))
             }
-            .buttonStyle(PressStyle(scale: 0.95)).padding(.top, 4)
-            Button { importing = true } label: {
-                Text("Restore from a backup file").font(Theme.font(14)).foregroundStyle(Theme.inkMuted).hitArea(16, 7)
-            }
-            .buttonStyle(PressStyle(scale: 0.95)).padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
         .backupImporter(isPresented: $importing)

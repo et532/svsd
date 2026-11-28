@@ -14,7 +14,7 @@ struct TopControls: View {
             button(.mindmap, "circle.hexagongrid.fill", "Mindmap")
             button(.connections, "list.bullet", "Connections")
         }
-        .padding(6)
+        .padding(5)
         .frame(height: 54)
         .pastel(in: Capsule())
         .sensoryFeedback(.selection, trigger: tab)
@@ -30,7 +30,7 @@ struct TopControls: View {
                 .font(Theme.font(18))
                 .foregroundStyle(Theme.ink)
                 .symbolEffect(.bounce, value: bounce[t, default: 0])
-                .frame(width: 42, height: 42)
+                .frame(width: 44, height: 44)
                 .background {
                     if tab == t { Circle().fill(Theme.pressed).matchedGeometryEffect(id: "blob", in: blob) }
                 }

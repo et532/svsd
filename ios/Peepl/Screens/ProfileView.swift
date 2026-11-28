@@ -109,15 +109,12 @@ struct ProfileView: View {
         }
         .sensoryFeedback(.warning, trigger: deleted)
         // Delete only once the profile is off screen: it is still drawn while it slides away, and reading a deleted person traps.
-        .onDisappear { if deleted { PeopleStore.delete([person], in: context) } }
+        // Undo tapped before it got here (`undoneDeletes`): the person is still stored, so nothing is deleted.
+        .onDisappear { if deleted, nav.undoneDeletes.remove(person.id) == nil { PeopleStore.delete([person], in: context) } }
         .confirmationDialog("Delete \(person.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete person", role: .destructive) {
-                deleted.toggle()
-                nav.forget(person.id)
-                nav.say("\(person.firstName) deleted")
-            }
+            Button("Delete person", role: .destructive) { deletePerson() }
         } message: {
-            Text("Their moments and to-dos go too, and they leave other people's mutuals. This can't be undone.")
+            Text("Their moments and to-dos go too, and they leave other people's mutuals. You can undo it for a few seconds.")
         }
     }
 
@@ -153,6 +150,24 @@ struct ProfileView: View {
         go(Motion.smooth) { addingTodo = false; PeopleStore.addTodo(text, to: person, in: context) }
     }
 
+    /// Confirmed delete with an Undo toast. Undo puts back a snapshot (the backup format) and the mutual notes others had about them.
+    private func deletePerson() {
+        let id = person.id, name = person.firstName, ctx = context, nav = nav
+        let snapshot = BackupFile(people: [person])
+        let notes = PeopleStore.notesAbout(id, in: everyone)
+        deleted.toggle()
+        nav.forget(id)
+        nav.say("\(name) deleted", undo: {
+            let stored = (try? ctx.fetchCount(FetchDescriptor<Person>(predicate: #Predicate { $0.id == id }))) ?? 0
+            if stored == 0 { // already deleted: put them back
+                PeopleStore.undoDelete(snapshot, notes: notes, in: ctx)
+            } else {
+                nav.undoneDeletes.insert(id) // the profile is still sliding away; its onDisappear skips the delete
+            }
+            nav.say("\(name) is back")
+        })
+    }
+
     private var isDue: Bool { !Nudges.due([person], today: Capture.today(), snoozed: snoozed).isEmpty }
 
     private func talked() {
@@ -161,7 +176,7 @@ struct ProfileView: View {
     }
 
     private func pill(_ t: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { chip(t) }.buttonStyle(PressStyle(scale: 0.95))
+        Button(action: action) { chipButton(t) }.buttonStyle(PressStyle(scale: 0.95))
     }
 
     /// Losing-touch card when due; otherwise a small "Talked today" button (hidden once it is today).
@@ -226,6 +241,7 @@ struct ProfileView: View {
     }
 
     private func chip(_ t: String, ghost: Bool = false) -> some View { ProfileChip(text: t, ghost: ghost) }
+    private func chipButton(_ t: String, ghost: Bool = false) -> some View { ProfileChip(text: t, ghost: ghost, button: true).hitArea(0, 6) }
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -244,7 +260,7 @@ struct ProfileView: View {
                         .padding(.horizontal, 10).padding(.vertical, 5).overlay(Capsule().stroke(Theme.ink, lineWidth: 1))
                         .transition(tr(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity)))
                 } else {
-                    Button { go(Motion.snap) { addingTag = true } } label: { chip("+ tag", ghost: true) }.buttonStyle(PressStyle(scale: 0.94)).accessibilityLabel("Add tag")
+                    Button { go(Motion.snap) { addingTag = true } } label: { chipButton("+ tag", ghost: true) }.buttonStyle(PressStyle(scale: 0.94)).accessibilityLabel("Add tag")
                         .transition(tr(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity)))
                 }
             }
@@ -252,7 +268,7 @@ struct ProfileView: View {
             if addingTag, !tagIdeas.isEmpty {
                 FlowLayout(spacing: 6) {
                     ForEach(tagIdeas, id: \.self) { t in
-                        Button { addTag(t) } label: { chip(t, ghost: true) }.buttonStyle(PressStyle(scale: 0.94))
+                        Button { addTag(t) } label: { chipButton(t, ghost: true) }.buttonStyle(PressStyle(scale: 0.94))
                     }
                 }
                 .transition(tr(.opacity.combined(with: .offset(y: 6))))
@@ -343,16 +359,16 @@ struct ProfileView: View {
                     }
                     .buttonStyle(PressStyle(scale: 0.92)).accessibilityLabel("Add mutual")
                     ForEach(mutuals) { m in
-                        Button { nav.push(.profile(m.id)) } label: {
+                        ProfileLink(id: m.id, scale: 0.92) {
                             VStack(spacing: 4) {
                                 Avatar(id: m.id, size: 48)
                                 Text(m.firstName).font(Theme.font(12)).foregroundStyle(Theme.ink)
                                 if let note = person.mutualNotes[m.id] {
-                                    Text(note).font(Theme.font(10)).foregroundStyle(Theme.inkMuted).lineLimit(2).frame(maxWidth: 72)
+                                    Text(note).font(Theme.font(11)).foregroundStyle(Theme.inkMuted).lineLimit(2).frame(maxWidth: 72)
                                 }
                             }
                         }
-                        .buttonStyle(PressStyle(scale: 0.92)).accessibilityLabel(m.name)
+                        .accessibilityLabel(m.name)
                         .contextMenu {
                             Button(role: .destructive) {
                                 removeWithUndo("mutual:" + m.id, label: "Mutual removed") { PeopleStore.unlinkMutual(person, m, in: context) }
@@ -363,6 +379,8 @@ struct ProfileView: View {
                 .padding(.vertical, 2)
             }
             .scrollIndicators(.hidden)
+            // fades out at the trailing edge, so a row that runs on reads as scrollable
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0.88), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
         }
     }
 
@@ -395,7 +413,7 @@ struct ProfileView: View {
                         } label: { Label("Delete", systemImage: "trash") }.accessibilityIdentifier("MomentDelete")
                     }
                 }
-                .overlay { RoundedRectangle(cornerRadius: 16).stroke(Theme.focus, lineWidth: 1.5).opacity(open ? 1 : 0) }
+                .overlay { RoundedRectangle(cornerRadius: 16).stroke(Theme.accent, lineWidth: 1.5).opacity(open ? 1 : 0) }
                 .animation(Motion.animation(Motion.snap, reduce: reduce), value: open)
                 .id(m.id)
                 .transition(tr(.scale(scale: 0.96).combined(with: .opacity)))
@@ -601,9 +619,10 @@ struct ProfileHero: View {
 struct ProfileChip: View {
     let text: String
     var ghost = false
+    var button = false // tappable: 32 pt drawn, 44 pt with `hitArea`
     var body: some View {
         Text(text).font(Theme.font(12, .medium)).foregroundStyle(Theme.inkMuted)
-            .padding(.horizontal, 10).padding(.vertical, 5)
+            .padding(.horizontal, button ? 12 : 10).padding(.vertical, button ? 9 : 5)
             .background(ghost ? Color.clear : Theme.pressed, in: .capsule)
             .overlay { if ghost { Capsule().stroke(Theme.inkMuted.opacity(0.3), lineWidth: 1) } }
     }
@@ -630,7 +649,7 @@ struct TodoRowLabel: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: done ? "checkmark.circle.fill" : "circle").font(Theme.font(17))
-                .foregroundStyle(done ? Theme.ink : Theme.inkMuted.opacity(0.6))
+                .foregroundStyle(done ? Theme.ink : Theme.inkMuted.opacity(0.75))
                 .symbolEffect(.bounce, value: bounce ? done : false)
             Text(text).strikethrough(done).font(Theme.font(15)).foregroundStyle(Theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)

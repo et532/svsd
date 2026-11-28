@@ -55,7 +55,7 @@ struct OnboardingFlow: View {
         .task(id: step) { // restarts on every step change, Back and replay
             if reduce || voiceOver { nextShown = true; return }
             try? await Task.sleep(for: .seconds(1))
-            if !Task.isCancelled { withAnimation(Motion.ease) { nextShown = true } }
+            if !Task.isCancelled { withAnimation(Motion.entrance) { nextShown = true } }
         }
         .gesture(DragGesture(minimumDistance: 20).onEnded { v in // swipe in from the left edge = Back
             if v.startLocation.x < 28, v.translation.width > 60, abs(v.translation.height) < v.translation.width { go(OnboardingState.back(step), canMove: OnboardingState.canBack(step)) }

@@ -230,6 +230,21 @@ enum PeopleStore {
     }
 
     /// Deletes people with their moments and to-dos (cascade), and the links other people have to them.
+    /// What other people's mutual notes say about `id` (person id -> note), kept so an undone delete can put them back.
+    static func notesAbout(_ id: String, in everyone: [Person]) -> [String: String] {
+        Dictionary(uniqueKeysWithValues: everyone.compactMap { o in o.mutualNotes[id].map { (o.id, $0) } })
+    }
+
+    /// Undo of `delete`: re-adds the snapshot (moments, to-dos, links both ways) and the notes others had about them.
+    static func undoDelete(_ snapshot: BackupFile, notes: [String: String], in context: ModelContext) {
+        try? snapshot.restore(into: context, mode: .merge)
+        repairLinks(in: context, save: false)
+        if let id = snapshot.people.first?.id {
+            for o in (try? context.fetch(FetchDescriptor<Person>())) ?? [] { if let note = notes[o.id] { o.mutualNotes[id] = note } }
+        }
+        try? context.save()
+    }
+
     static func delete(_ gone: [Person], in context: ModelContext) {
         let ids = Set(gone.map(\.id))
         for p in (try? context.fetch(FetchDescriptor<Person>())) ?? [] where !ids.contains(p.id) {

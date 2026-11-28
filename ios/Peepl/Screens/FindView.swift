@@ -118,7 +118,7 @@ struct FindView: View {
     @ViewBuilder private func group(_ label: String, _ matches: [Match]) -> some View {
         if !label.isEmpty { Text(label.uppercased()).font(Theme.font(12, .medium)).tracking(0.6).foregroundStyle(Theme.inkMuted) }
         ForEach(Array(matches.enumerated()), id: \.element.id) { i, m in
-            FindCard(match: m, open: { nav.push(.profile(m.id)) }, sent: sent).appear(i)
+            FindCard(match: m, sent: sent).appear(i)
         }
     }
 
@@ -177,7 +177,6 @@ struct FindView: View {
 /// Name and "job · city", then why they came up, then the drafted next step.
 private struct FindCard: View {
     let match: Match
-    let open: () -> Void
     let sent: (Action) -> Void
     @State private var text: String? // the draft, once opened inline
     @State private var writing = false
@@ -189,7 +188,7 @@ private struct FindCard: View {
     var body: some View {
         let p = match.person
         VStack(alignment: .leading, spacing: 12) {
-            Button(action: open) {
+            ProfileLink(id: p.id) {
                 HStack(spacing: 12) {
                     Avatar(id: p.id, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
@@ -201,7 +200,7 @@ private struct FindCard: View {
                     Image(systemName: "chevron.right").font(Theme.font(13, .semibold)).foregroundStyle(.tertiary)
                 }
                 .contentShape(Rectangle())
-            }.buttonStyle(PressStyle(scale: 0.98))
+            }
             Divider()
             if let via = match.via { Text(via.uppercased()).font(Theme.font(11, .medium)).tracking(0.6).foregroundStyle(Theme.inkMuted) }
             Text(match.why).font(Theme.font(17, .light)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)

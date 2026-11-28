@@ -10,13 +10,43 @@ Point estimates use the house scale: how much each one costs the design (‑1 sm
 
 ---
 
+## Round 2: your decisions (2026-11-27)
+
+You said yes to all 17 proposals (Part 2 items 1–9 plus the feel and behaviour items from Part 3). This is what changed.
+
+| # | Item | What changed |
+|---|---|---|
+| 1 | Settings in Geist | The list, its headers and footers use Geist, and controls are tinted `night`. The system nav title ("Settings", "Done") is still SF; changing it would need a UIKit appearance override. |
+| 2 | Bigger chip buttons | Talked today, Snooze, + tag and the tag ideas are drawn 32 pt with a 44 pt tap area (`ProfileChip(button:)`). Plain tags stay 24 pt. |
+| 3 | Mindmap VoiceOver | One element per person. Activating one selects them like a tap, and the name pill then opens the profile. |
+| 4 | Undo | The tap area covers the toast's full height. |
+| 5 | Empty-state links | Each is 44 pt tall, stacked with no overlap, so they sit a little further apart. |
+| 6 | Mindmap pill | One pastel fill, like every other card. |
+| 7 | To-do circle | 75% opacity, 3.6:1 contrast. |
+| 8 | View switcher | 44 pt buttons; the pill is still 54 pt. |
+| 9 | Mutual captions | 11 pt. |
+| 10 | Mutuals row | Fades out over the trailing 12%, so it reads as scrollable. |
+| 11 | Faster motion | `Motion.smooth` went from 0.4 to 0.3 s (tab switch, expand / collapse, content swaps). Onboarding's Next comes in with the ease-out `Motion.entrance`. |
+| 12 | Swipe to close Add / Find | The same left-edge swipe as profiles. |
+| 13 | Profile grows from the row | `GrowTransition` + `ProfileLink` (`Components/Reveal.swift`). It works from Connections rows, Reach out, Find results, the mindmap pill and Mutuals. Back shrinks it into the same place; an edge swipe still slides it off. Add's result cards still slide, because that screen replaces itself. Frames: `docs/profile-grow-frames.png`. |
+| 14 | Delete person | The confirmation stays, and its text now says you can undo for a few seconds. It is followed by a "Name deleted" toast with **Undo**, which puts back the person, their moments and to-dos, links in both directions, and other people's notes about them (`PeopleStore.undoDelete`, unit-tested). |
+| 15 | Tinted neutrals | `bg` `f4f3f6`, `mapGround` `edecf0`, `ground300` `cdcbd1`, tinted toward the ink's lavender. |
+| 16 | One blue | `Theme.accent` `2F4FD0` replaces `focus` and `voice`. The palette is written at the top of `Theme.swift`: tinted neutrals, `night` for primary buttons, one blue accent, and lime only for the success toast. |
+| 17 | Mindmap tip | The one-time tip now reads "Tap someone to see who they know." and comes before the ask-bar tip, so it shows on the first mindmap visit (`OnboardingState.Tip`; `ONBOARDING.md` updated). |
+
+**Still open:**
+- Part 2 items 10 and 11 (nits).
+- From Part 3: see-through pastel edges, sliding numbers on "N added", the Find draft field's nested corner radius, and a `.disabled` guard on Add's "New profile".
+
+---
+
 ## Part 1: fixed on this branch
 
 These change no pixels, except the Find and mic-primer pills, which grew from 40 to 44 pt.
 
 **Fixed: 22 hardcoded hex colours outside Theme**
 
-The same colours were typed as hex in many files: the lavender shade `3b2a5e` (bottom gradients and onboarding shadows), the pastel fill `faf7ff`, the mindmap ground `ededed`, the `cccccc` "Met …" line, toast lime `d6f23c`, the open-moment blue `4f7cff`, the recording blue `2F4FD0` and the Composer's `eee7fb`. Changing one meant hunting through files. Each is now one token in `Theme.swift` (`shade`, `surface`, `edge`, `mapGround`, `ground300`, `lime`, `focus`, `voice`, `lavender`), and `pastel()` uses them. The only hex values left outside Theme are data (blob colours, aura orbs) and one gradient in the onboarding demo.
+The same colours were typed as hex in many files: the lavender shade `3b2a5e` (bottom gradients and onboarding shadows), the pastel fill `faf7ff`, the mindmap ground `ededed`, the `cccccc` "Met …" line, toast lime `d6f23c`, the open-moment blue `4f7cff`, the recording blue `2F4FD0` and the Composer's `eee7fb`. Changing one meant hunting through files. Each is now one token in `Theme.swift` (`shade`, `surface`, `edge`, `mapGround`, `ground300`, `lime`, `accent` (the two blues merged in round 2), `lavender`), and `pastel()` uses them. The only hex values left outside Theme are data (blob colours, aura orbs) and one gradient in the onboarding demo.
 
 (‑2 points)
 
@@ -63,7 +93,7 @@ The row was `.frame(height: 70)` with no line limit on the name. A long name wra
 
 ## Part 2: open, needs your call
 
-These change how something looks, so they're proposals, ranked most important first.
+These change how something looks, so they're proposals, ranked most important first. **Items 1–9 are done (see Round 2). 10 and 11 are still open.**
 
 **1. Settings is the one screen not in Geist**
 

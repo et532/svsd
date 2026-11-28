@@ -9,8 +9,10 @@ extension Color {
 }
 
 // Tokens from DESIGN-FOUNDATION.md / the web app's :root. The app uses off-white, never the old cream.
+// Palette (2026-11-27, user's call): neutrals tinted toward the ink's lavender, `night` for primary buttons,
+// one blue `accent` for active / recording / open states, and `lime` only for the success toast.
 enum Theme {
-    static let bg = Color(hex: "f4f4f4")
+    static let bg = Color(hex: "f4f3f6")
     static let ink = Color(hex: "16121c")
     static let inkMuted = Color(hex: "5b5361")
     static let night = Color(hex: "1c1522")
@@ -19,11 +21,10 @@ enum Theme {
     static let edge = Color(hex: "e6def5") // pastel hairline
     static let shade = Color(hex: "3b2a5e") // lavender-dark: bottom gradients, soft shadows
     static let lavender = Color(hex: "eee7fb") // text boxes (Composer)
-    static let mapGround = Color(hex: "ededed") // mindmap / Add / Find ground
-    static let ground300 = Color(hex: "cccccc") // "Met ..." line on dark heroes
+    static let mapGround = Color(hex: "edecf0") // mindmap / Add / Find ground
+    static let ground300 = Color(hex: "cdcbd1") // "Met ..." line on dark heroes
     static let lime = Color(hex: "d6f23c") // toast check and Undo
-    static let focus = Color(hex: "4f7cff") // open moment border
-    static let voice = Color(hex: "2F4FD0") // waveform / recording blue (the aura's blue)
+    static let accent = Color(hex: "2F4FD0") // the one blue (the aura's): open moment, recording waveform
 }
 
 extension View {
