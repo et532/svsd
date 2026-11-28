@@ -1,4 +1,5 @@
 import XCTest
+import SwiftData
 @testable import Peepl
 
 final class KeyDatesTests: XCTestCase {
@@ -31,5 +32,14 @@ final class KeyDatesTests: XCTestCase {
         XCTAssertEqual(r.map(\.days), [0, 3, 3, 4, 5])
         XCTAssertEqual(KeyDates.comingUp([kd("edge", 12, 11), kd("far", 12, 12)], today: t).map(\.date.label), ["edge"])
         XCTAssertEqual(KeyDates.comingUp([kd("leap", 2, 29)], today: d(2027, 2, 20)).map(\.days), [8])
+    }
+
+    @MainActor func testSaveRejectsLeapDayInNonLeapYear() throws {
+        let c = ModelContext(try makeContainer())
+        let p = PeopleStore.createPerson(Capture.parsePerson("Met Maya Chen at a run club", people: []), note: "Met Maya Chen at a run club", in: c)
+        XCTAssertFalse(PeopleStore.saveKeyDate(nil, of: p, label: "B", month: 2, day: 29, year: 1990, in: c))
+        XCTAssertTrue(PeopleStore.saveKeyDate(nil, of: p, label: "B", month: 2, day: 29, year: 1992, in: c))
+        XCTAssertTrue(PeopleStore.saveKeyDate(nil, of: p, label: "C", month: 2, day: 29, year: nil, in: c))
+        XCTAssertEqual(p.keyDates.count, 2)
     }
 }

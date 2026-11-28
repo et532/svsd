@@ -241,6 +241,8 @@ enum PeopleStore {
     static func saveKeyDate(_ existing: KeyDate?, of person: Person, label: String, month: Int, day: Int, year: Int?, in context: ModelContext) -> Bool {
         let l = label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !l.isEmpty, KeyDates.nextOccurrence(month: month, day: day, from: Date()) != nil else { return false }
+        // 29 Feb with a non-leap birth year is not a real date (round trip through the calendar)
+        if let year, month == 2, day == 29, Calendar.current.date(from: DateComponents(year: year, month: 2, day: 29)).map({ Calendar.current.component(.day, from: $0) }) != 29 { return false }
         if let k = existing { k.label = l; k.month = month; k.day = day; k.year = year }
         else { person.keyDates.append(KeyDate(id: Capture.uid(), label: l, month: month, day: day, year: year)) }
         person.updatedAt = Date()

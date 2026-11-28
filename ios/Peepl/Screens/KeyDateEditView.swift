@@ -25,7 +25,10 @@ struct KeyDateEditView: View {
         _year = State(initialValue: existing?.year ?? Self.thisYear - 30)
     }
 
-    private var maxDay: Int { [2: 29, 4: 30, 6: 30, 9: 30, 11: 30][month] ?? 31 }
+    private var maxDay: Int {
+        if month == 2, withYear { return Calendar.current.range(of: .day, in: .month, for: Calendar.current.date(from: DateComponents(year: year, month: 2))!)?.count ?? 29 }
+        return [2: 29, 4: 30, 6: 30, 9: 30, 11: 30][month] ?? 31
+    }
     private var canSave: Bool { !label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
@@ -52,6 +55,8 @@ struct KeyDateEditView: View {
                     }
                     .padding(.horizontal, 14).padding(.vertical, 6).glass(16)
                     .onChange(of: month) { _, _ in day = min(day, maxDay) }
+                    .onChange(of: year) { _, _ in day = min(day, maxDay) }
+                    .onChange(of: withYear) { _, _ in day = min(day, maxDay) }
                     HStack {
                         Toggle("Include the year", isOn: $withYear).font(Theme.font(15)).accessibilityIdentifier("KeyDateYearToggle")
                         if withYear {

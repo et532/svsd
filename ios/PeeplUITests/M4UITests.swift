@@ -146,6 +146,29 @@ final class M4ProfileUITests: XCTestCase {
         reveal(app, dateRow(app, "Birthday"))
     }
 
+    /// A date for today shows under Coming up on Connections; tapping it opens the profile.
+    func testComingUpOnConnections() {
+        let name = "Ida Flores"
+        let app = profile(name, disk: false)
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "LLLL"
+        addDate(app, label: "Birthday", month: f.string(from: Date()))
+        // addDate leaves day 1; set today's day
+        dateRow(app, "Birthday").tap()
+        let day = app.buttons["KeyDateDay"]; XCTAssertTrue(day.waitForExistence(timeout: 10)); day.tap()
+        let today = app.buttons[String(Calendar.current.component(.day, from: Date()))]
+        for _ in 0..<6 where !today.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.45)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.2))) } // the menu lists days from 1; scroll to today's
+        today.tap()
+        app.buttons["KeyDateSave"].tap()
+        XCTAssertTrue(dateRow(app, "Birthday").waitForExistence(timeout: 10))
+        app.buttons["Back"].firstMatch.tap()
+        let row = app.buttons["ComingUp-Birthday"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(row.label.contains("today"), row.label)
+        shot(app, "m4-coming-up")
+        row.tap()
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 15))
+    }
+
     /// The profile's own "Add a moment" composer dates a "yesterday" note yesterday.
     func testYesterdayMomentFromProfileComposer() {
         let app = profile("Nia Laurent", disk: false)
