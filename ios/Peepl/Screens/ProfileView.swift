@@ -19,6 +19,7 @@ struct ProfileView: View {
     @State private var hidden: Set<String> = [] // view state only: deleted items wait here for their Undo toast; the model is untouched until commit
     @State private var editingMoment: Moment?
     @State private var editingTodo: Todo?
+    @State private var placeField: PlaceEditView.Field?
     @State private var dateSheet: KeyDateSheet?
     @State private var todoText = ""
     @State private var addBounce = 0
@@ -106,6 +107,7 @@ struct ProfileView: View {
         }
         .sheet(item: $editingMoment) { MomentEditView(moment: $0, person: person) }
         .sheet(item: $dateSheet) { KeyDateEditView(person: person, existing: $0.date) }
+        .sheet(item: $placeField) { PlaceEditView(person: person, field: $0) }
         .alert("Edit to-do", isPresented: Binding(get: { editingTodo != nil }, set: { if !$0 { editingTodo = nil } })) {
             TextField("To-do", text: $todoText).accessibilityIdentifier("TodoEditField")
             Button("Cancel", role: .cancel) {}
@@ -180,7 +182,7 @@ struct ProfileView: View {
     }
 
     private func pill(_ t: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { chipButton(t) }.buttonStyle(PressStyle(scale: 0.95))
+        Button(action: action) { ProfileChip(text: t, button: true).hitArea(0, 6) }.buttonStyle(PressStyle(scale: 0.95))
     }
 
     /// Losing-touch card when due; otherwise a small "Talked today" button (hidden once it is today).
@@ -245,7 +247,8 @@ struct ProfileView: View {
     }
 
     private func chip(_ t: String, ghost: Bool = false) -> some View { ProfileChip(text: t, ghost: ghost) }
-    private func chipButton(_ t: String, ghost: Bool = false) -> some View { ProfileChip(text: t, ghost: ghost, button: true).hitArea(0, 6) }
+    /// A tappable tag: drawn like the tags beside it, with a 44 pt tap area.
+    private func tagButton(_ t: String) -> some View { chip(t, ghost: true).hitArea(3, 10) }
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -261,10 +264,10 @@ struct ProfileView: View {
                 }
                 if addingTag {
                     InlineField(placeholder: "New tag", size: 12, onDone: addTag).frame(width: 110)
-                        .padding(.horizontal, 10).padding(.vertical, 5).overlay(Capsule().stroke(Theme.ink, lineWidth: 1))
+                        .padding(.horizontal, 10).padding(.vertical, 4).overlay(Capsule().stroke(Theme.ink, lineWidth: 1)) // 4, not a tag's 5: a text field's line is taller
                         .transition(tr(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity)))
                 } else {
-                    Button { go(Motion.snap) { addingTag = true } } label: { chipButton("+ tag", ghost: true) }.buttonStyle(PressStyle(scale: 0.94)).accessibilityLabel("Add tag")
+                    Button { go(Motion.snap) { addingTag = true } } label: { tagButton("+ tag") }.buttonStyle(PressStyle(scale: 0.94)).accessibilityLabel("Add tag")
                         .transition(tr(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity)))
                 }
             }
@@ -272,7 +275,7 @@ struct ProfileView: View {
             if addingTag, !tagIdeas.isEmpty {
                 FlowLayout(spacing: 6) {
                     ForEach(tagIdeas, id: \.self) { t in
-                        Button { addTag(t) } label: { chipButton(t, ghost: true) }.buttonStyle(PressStyle(scale: 0.94))
+                        Button { addTag(t) } label: { tagButton(t) }.buttonStyle(PressStyle(scale: 0.94))
                     }
                 }
                 .transition(tr(.opacity.combined(with: .offset(y: 6))))
@@ -343,10 +346,12 @@ struct ProfileView: View {
                 Text(remindLabel).font(Theme.font(14)).foregroundStyle(Theme.inkMuted)
                 Image(systemName: "chevron.up.chevron.down").font(Theme.font(11, .semibold)).foregroundStyle(Theme.inkMuted)
             }
-            .padding(16).contentShape(.rect).glass(16)
+            .padding(16).contentShape(.rect)
         }
         .buttonStyle(PressStyle(scale: 0.99))
         .accessibilityIdentifier("RemindMe").accessibilityLabel("Remind me").accessibilityValue(remindLabel)
+        // the card sits behind the Menu: its shadow on the label or the Menu itself shows as a box while the menu closes
+        .background { Color.clear.glass(16) }
     }
 
     /// "today", "tomorrow", "in 12 days" for the next time this month / day comes round.
@@ -407,19 +412,23 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 8) {
             header("Where")
             HStack(spacing: 8) {
-                tile("From", person.from.city)
-                tile("Met", person.met.context ?? person.met.city)
-                tile("Lives now", person.livesNow.city)
+                tile(.from, person.from.city)
+                tile(.met, person.met.context ?? person.met.city)
+                tile(.lives, person.livesNow.city)
             }
         }
     }
 
-    private func tile(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(Theme.font(12)).foregroundStyle(Theme.inkMuted)
-            Text(value).font(Theme.font(14, .medium)).foregroundStyle(Theme.ink).lineLimit(2)
+    private func tile(_ field: PlaceEditView.Field, _ value: String) -> some View {
+        Button { placeField = field } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(field.title).font(Theme.font(12)).foregroundStyle(Theme.inkMuted)
+                Text(value).font(Theme.font(14, .medium)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect).glass(16)
         }
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading).glass(16)
+        .buttonStyle(PressStyle(scale: 0.97))
+        .accessibilityIdentifier("Where-\(field.rawValue)")
     }
 
     private var mutualsRow: some View {
