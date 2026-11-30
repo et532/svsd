@@ -237,6 +237,15 @@ enum Capture {
         return kept.map(\.text)
     }
 
+    /// A new note's to-dos: the follow-up, and the goal as something to ask about. Interests are tags only.
+    static func todosOf(_ d: Draft) -> [String] {
+        let follow = dedupeTodos([d.follow])
+        let both = dedupeTodos([d.follow, d.goal]) // dedupe on the note's own words, before rephrasing
+        guard both.count > follow.count, let goal = both.last else { return follow }
+        let plan = trim(sub(rx(#"^wants?\s+to\b"#, .caseInsensitive), goal))
+        return plan.isEmpty ? follow : follow + ["Ask about their plan to \(plan)"]
+    }
+
     static func professionOf(_ d: Draft) -> String {
         guard let role = roleOf(d) else { return "Unknown" }
         let title = role.prefix(1).uppercased() + role.dropFirst()
@@ -279,7 +288,7 @@ enum Capture {
     }
 
     /// "Loves pottery" -> "pottery"; "Climbs Tuesdays" -> "climbs".
-    private static func interest(_ remember: String?) -> String? {
+    static func interest(_ remember: String?) -> String? {
         guard let remember else { return nil }
         let words = sub(intoHead, remember.lowercased(), "loves").split(whereSeparator: \.isWhitespace).map(String.init)
         guard let w0 = words.first else { return nil }
@@ -426,11 +435,12 @@ enum MetDate {
 
     /// Dateless rule (no schema change): createPerson stores the first moment as today when the note names no date, so a person
     /// with a display life stage whose first moment is on their lastContacted day (both "today" at creation), or who has no
-    /// moments, has no known meeting date. Sample people have older dated first moments, so they keep their dates.
+    /// moments, and whose story names no date, has no known meeting date. Sample people have older dated first moments, so they keep their dates.
     /// Limit: once the person is contacted on a later day the dates differ and the date label shows; fix would need a schema flag.
     static func label(for p: Person) -> String {
         let first = p.moments.first(where: \.firstMeeting)
         let dateless = stageText[p.lifeStage ?? ""] != nil && (first == nil || first!.date == p.lastContacted)
+            && Capture.parseMetDate(p.story, today: Date()) == nil
         return label(dateless ? nil : (first?.date ?? p.lastContacted), lifeStage: p.lifeStage)
     }
 }

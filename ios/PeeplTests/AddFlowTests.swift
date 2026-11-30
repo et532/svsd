@@ -40,7 +40,7 @@ final class AddFlowTests: XCTestCase {
         XCTAssertEqual(r.merged, [maya.id])
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Person>()), 2)
         XCTAssertEqual(maya.moments.count, moments + 1)
-        XCTAssertEqual(maya.lastContacted, "2026-01-05")
+        XCTAssertEqual(maya.lastContacted, Capture.today())
         let theo = try XCTUnwrap(r.made.first { $0.id != maya.id })
         XCTAssertTrue(maya.knows.contains(theo.id) && theo.knows.contains(maya.id))
     }

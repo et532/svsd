@@ -30,7 +30,7 @@ final class PeopleStoreTests: XCTestCase {
         XCTAssertEqual(p.profession, "Designer @ Kiln")
         XCTAssertEqual(p.met.context, "pickleball meetup")
         XCTAssertTrue(Set(["designer", "trail running", "pickleball"]).isSubset(of: p.tags))
-        XCTAssertEqual(p.todos.map(\.text), ["Loves trail running"])
+        XCTAssertEqual(p.todos.map(\.text), []) // an interest is a tag, not a to-do
         XCTAssertEqual(p.moments.count, 1)
         XCTAssertTrue(p.moments[0].firstMeeting)
         XCTAssertEqual(p.moments[0].title, "Met at pickleball meetup")
@@ -41,12 +41,14 @@ final class PeopleStoreTests: XCTestCase {
         defer { for s in ["", "-shm", "-wal"] { try? FileManager.default.removeItem(atPath: url.path + s) } }
         do {
             let c = try makeContainer(at: url)
-            _ = make(ModelContext(c))
+            let ctx = ModelContext(c)
+            PeopleStore.addTodo("Send the trail map", to: make(ctx), in: ctx)
         }
         let ctx = ModelContext(try makeContainer(at: url))
         let all = try ctx.fetch(FetchDescriptor<Person>())
         let sam = try XCTUnwrap(all.first { $0.name == "Sam Rivera" })
-        XCTAssertEqual(sam.todos.map(\.text), ["Loves trail running"])
+        XCTAssertEqual(sam.todos.map(\.text), ["Send the trail map"])
+        XCTAssertTrue(sam.tags.contains("trail running"))
         XCTAssertEqual(sam.moments.map(\.title), ["Met at pickleball meetup"])
     }
 
@@ -68,7 +70,7 @@ final class PeopleStoreTests: XCTestCase {
         XCTAssertEqual(PeopleStore.matches(name: nil, in: ctx).count, 0)
     }
 
-    func testAddNoteToExistingKeepsLastContactedAndLinks() throws {
+    func testAddNoteToExistingMovesLastContactedAndLinks() throws {
         let ctx = ModelContext(try makeContainer())
         let sam = make(ctx)
         sam.lastContacted = "2026-01-05"
@@ -79,7 +81,7 @@ final class PeopleStoreTests: XCTestCase {
         PeopleStore.addNote(d, note: n, to: sam, in: ctx, mutualOf: lena.id)
         XCTAssertEqual(sam.moments.count, before + 1)
         XCTAssertEqual(sam.moments.filter(\.firstMeeting).count, 1)
-        XCTAssertEqual(sam.lastContacted, "2026-01-05")
+        XCTAssertEqual(sam.lastContacted, Capture.today())
         XCTAssertNotNil(sam.updatedAt)
         XCTAssertEqual(sam.knows, [lena.id]); XCTAssertEqual(lena.knows, [sam.id])
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Person>()), 2)
@@ -173,9 +175,10 @@ final class PeopleStoreTests: XCTestCase {
     func testNewTodoSortsLastEvenWithEarlierId() throws {
         let ctx = ModelContext(try makeContainer())
         let p = make(ctx)
+        p.addTodo(id: "mmm", text: "first")
         p.addTodo(id: "zzz", text: "second")
         p.addTodo(id: "aaa", text: "third") // id sorts before the others; order must win
-        XCTAssertEqual(p.orderedTodos.map(\.text), ["Loves trail running", "second", "third"])
+        XCTAssertEqual(p.orderedTodos.map(\.text), ["first", "second", "third"])
     }
 
     func testOldBackupWithoutOrderKeepsFileOrder() throws {
@@ -193,7 +196,7 @@ final class PeopleStoreTests: XCTestCase {
         let p = PeopleStore.createPerson(Capture.parsePerson(n, people: []), note: n, in: ctx)
         let year = Calendar.current.component(.year, from: Date()) - 3
         XCTAssertEqual(p.moments.first(where: \.firstMeeting)?.date, "\(year)")
-        XCTAssertEqual(p.lastContacted, Capture.today())
+        XCTAssertEqual(p.lastContacted, "\(year)-12-31")
         XCTAssertEqual(MetDate.label(for: p), "Met \(year)")
     }
 
