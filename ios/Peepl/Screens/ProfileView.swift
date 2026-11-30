@@ -19,6 +19,7 @@ struct ProfileView: View {
     @State private var hidden: Set<String> = [] // view state only: deleted items wait here for their Undo toast; the model is untouched until commit
     @State private var editingMoment: Moment?
     @State private var editingTodo: Todo?
+    @State private var placeField: PlaceEditView.Field?
     @State private var dateSheet: KeyDateSheet?
     @State private var todoText = ""
     @State private var addBounce = 0
@@ -26,6 +27,7 @@ struct ProfileView: View {
     @State private var pickingMutual = false
     @State private var snoozed = Nudges.load()
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var position = ScrollPosition()
 
     /// Runs `body` with a Motion animation (a short fade under Reduce Motion).
     private func go(_ a: Animation, _ body: () -> Void) { withAnimation(Motion.animation(a, reduce: reduce), body) }
@@ -62,6 +64,7 @@ struct ProfileView: View {
                 }
                 .offset(y: min(scrolled, 0)) // the page stays put: pulling down at the top can't open a gap under the banner
             }
+            .scrollPosition($position)
             .scrollTargetBehavior(SnapBanner(travel: pin.travel))
             .scrollDismissesKeyboard(.immediately) // leaving an inline field saves it
             .ignoresSafeArea(edges: .top) // hero runs under the status bar
@@ -94,6 +97,7 @@ struct ProfileView: View {
             }
         }
         .onAppear {
+            if let y = nav.takeScroll(person.id) { position.scrollTo(y: y) } // back from "View connections"
             if let f = nav.fresh, person.moments.contains(where: { $0.id == f }) { openMoment = f; nav.fresh = nil }
         }
         .sheet(isPresented: $editing) { EditPersonView(person: person) }
@@ -106,6 +110,7 @@ struct ProfileView: View {
         }
         .sheet(item: $editingMoment) { MomentEditView(moment: $0, person: person) }
         .sheet(item: $dateSheet) { KeyDateEditView(person: person, existing: $0.date) }
+        .sheet(item: $placeField) { PlaceEditView(person: person, field: $0) }
         .alert("Edit to-do", isPresented: Binding(get: { editingTodo != nil }, set: { if !$0 { editingTodo = nil } })) {
             TextField("To-do", text: $todoText).accessibilityIdentifier("TodoEditField")
             Button("Cancel", role: .cancel) {}
@@ -180,16 +185,17 @@ struct ProfileView: View {
     }
 
     private func pill(_ t: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { chipButton(t) }.buttonStyle(PressStyle(scale: 0.95))
+        Button(action: action) { ProfileChip(text: t, button: true).hitArea(0, 6) }.buttonStyle(PressStyle(scale: 0.95))
     }
 
-    /// Losing-touch card when due; otherwise a small "Talked today" button (hidden once it is today).
+    /// Losing-touch card when due; otherwise when you last talked, with the button (hidden only when the line reads "Today":
+    /// `lastContacted` can be today underneath a year or month meeting, and that can still be marked).
     @ViewBuilder private var touch: some View {
         if isDue, let d = Nudges.daysSince(person.lastContacted, today: Capture.today()) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Haven't talked in \(d) days").font(Theme.font(15, .medium)).foregroundStyle(Theme.ink)
                 HStack(spacing: 8) {
-                    pill("Talked today", talked)
+                    pill("Mark talked today", talked)
                     pill("Snooze 30 days") {
                         go(Motion.smooth) { Nudges.snooze(person.id); snoozed = Nudges.load() }
                     }
@@ -197,8 +203,12 @@ struct ProfileView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(16).glass(20)
             .transition(tr(.opacity))
-        } else if person.lastContacted != Capture.today() {
-            pill("Talked today", talked).frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            let line = LastTalked.line(person.lastContacted, moments: person.moments.map(\.date), mark: PeopleStore.talkedMarks()[person.id])
+            HStack(spacing: 8) {
+                Text("Last talked: \(line)").font(Theme.font(13)).foregroundStyle(Theme.inkMuted).frame(maxWidth: .infinity, alignment: .leading)
+                if line != "Today" { pill("Mark talked today", talked) }
+            }
         }
     }
 
@@ -245,7 +255,8 @@ struct ProfileView: View {
     }
 
     private func chip(_ t: String, ghost: Bool = false) -> some View { ProfileChip(text: t, ghost: ghost) }
-    private func chipButton(_ t: String, ghost: Bool = false) -> some View { ProfileChip(text: t, ghost: ghost, button: true).hitArea(0, 6) }
+    /// A tappable tag: drawn like the tags beside it, with a 44 pt tap area.
+    private func tagButton(_ t: String) -> some View { chip(t, ghost: true).hitArea(3, 10) }
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -261,10 +272,10 @@ struct ProfileView: View {
                 }
                 if addingTag {
                     InlineField(placeholder: "New tag", size: 12, onDone: addTag).frame(width: 110)
-                        .padding(.horizontal, 10).padding(.vertical, 5).overlay(Capsule().stroke(Theme.ink, lineWidth: 1))
+                        .padding(.horizontal, 10).padding(.vertical, 4).overlay(Capsule().stroke(Theme.ink, lineWidth: 1)) // 4, not a tag's 5: a text field's line is taller
                         .transition(tr(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity)))
                 } else {
-                    Button { go(Motion.snap) { addingTag = true } } label: { chipButton("+ tag", ghost: true) }.buttonStyle(PressStyle(scale: 0.94)).accessibilityLabel("Add tag")
+                    Button { go(Motion.snap) { addingTag = true } } label: { tagButton("+ tag") }.buttonStyle(PressStyle(scale: 0.94)).accessibilityLabel("Add tag")
                         .transition(tr(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity)))
                 }
             }
@@ -272,7 +283,7 @@ struct ProfileView: View {
             if addingTag, !tagIdeas.isEmpty {
                 FlowLayout(spacing: 6) {
                     ForEach(tagIdeas, id: \.self) { t in
-                        Button { addTag(t) } label: { chipButton(t, ghost: true) }.buttonStyle(PressStyle(scale: 0.94))
+                        Button { addTag(t) } label: { tagButton(t) }.buttonStyle(PressStyle(scale: 0.94))
                     }
                 }
                 .transition(tr(.opacity.combined(with: .offset(y: 6))))
@@ -343,10 +354,12 @@ struct ProfileView: View {
                 Text(remindLabel).font(Theme.font(14)).foregroundStyle(Theme.inkMuted)
                 Image(systemName: "chevron.up.chevron.down").font(Theme.font(11, .semibold)).foregroundStyle(Theme.inkMuted)
             }
-            .padding(16).contentShape(.rect).glass(16)
+            .padding(16).contentShape(.rect)
         }
         .buttonStyle(PressStyle(scale: 0.99))
         .accessibilityIdentifier("RemindMe").accessibilityLabel("Remind me").accessibilityValue(remindLabel)
+        // the card sits behind the Menu: its shadow on the label or the Menu itself shows as a box while the menu closes
+        .background { Color.clear.glass(16) }
     }
 
     /// "today", "tomorrow", "in 12 days" for the next time this month / day comes round.
@@ -407,19 +420,23 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 8) {
             header("Where")
             HStack(spacing: 8) {
-                tile("From", person.from.city)
-                tile("Met", person.met.context ?? person.met.city)
-                tile("Lives now", person.livesNow.city)
+                tile(.from, person.from.city)
+                tile(.met, person.met.context ?? person.met.city)
+                tile(.lives, person.livesNow.city)
             }
         }
     }
 
-    private func tile(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(Theme.font(12)).foregroundStyle(Theme.inkMuted)
-            Text(value).font(Theme.font(14, .medium)).foregroundStyle(Theme.ink).lineLimit(2)
+    private func tile(_ field: PlaceEditView.Field, _ value: String) -> some View {
+        Button { placeField = field } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(field.title).font(Theme.font(12)).foregroundStyle(Theme.inkMuted)
+                Text(value).font(Theme.font(14, .medium)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect).glass(16)
         }
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading).glass(16)
+        .buttonStyle(PressStyle(scale: 0.97))
+        .accessibilityIdentifier("Where-\(field.rawValue)")
     }
 
     private var mutualsRow: some View {
@@ -427,7 +444,7 @@ struct ProfileView: View {
             HStack {
                 header("Mutuals")
                 Spacer()
-                Button { nav.viewConnections(person) } label: { Text("View connections").hitArea(0, 14) }
+                Button { nav.viewConnections(person, scroll: scrolled) } label: { Text("View connections").hitArea(0, 14) }
                     .font(Theme.font(13, .medium)).foregroundStyle(Theme.inkMuted).buttonStyle(PressStyle(scale: 0.95))
             }
             ScrollView(.horizontal) {
@@ -506,6 +523,35 @@ struct ProfileView: View {
 
     private func header(_ s: String) -> some View {
         Text(s.uppercased()).font(Theme.mono(11)).tracking(0.6).foregroundStyle(Theme.inkMuted).accessibilityLabel(s)
+    }
+}
+
+/// "Last talked" wording that never shows a day nobody gave. A year / month meeting is stored in `lastContacted` as the end of
+/// that period (or the day it was added, when that came first), so it reads at the moment's own precision, unless a full-dated
+/// moment or the "talked today" mark really is on that day.
+enum LastTalked {
+    /// The date to show: the partial moment date ("2023", "2023-12") that `last` stands for, else `last` itself.
+    static func shown(_ last: String, moments: [String], mark: String?) -> String {
+        if mark == last || moments.contains(where: { $0.prefix(10) == last }) { return last }
+        return moments.filter { ($0.count == 4 || $0.count == 7) && last.hasPrefix($0) }.max { $0.count < $1.count } ?? last
+    }
+
+    /// The profile line: "Today", "Yesterday", "Mar 5, 2026", "Dec 2023" or "2023".
+    static func line(_ last: String, moments: [String], mark: String?, today: String = Capture.today()) -> String {
+        let date = shown(last, moments: moments, mark: mark)
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        guard date.count == 10, let d = f.date(from: date), let now = f.date(from: today) else { return monthYear(date) }
+        if date == today { return "Today" }
+        if let before = Calendar.current.date(byAdding: .day, value: -1, to: now), date == f.string(from: before) { return "Yesterday" }
+        f.dateFormat = "MMM d, yyyy"
+        return f.string(from: d)
+    }
+
+    /// "2026-10-22" -> "Oct 2026"; a bare year stays a year.
+    static func monthYear(_ iso: String) -> String {
+        let p = iso.split(separator: "-")
+        guard p.count >= 2, let m = Int(p[1]), (1...12).contains(m) else { return iso }
+        return "\(Calendar.current.shortMonthSymbols[m - 1]) \(p[0])"
     }
 }
 

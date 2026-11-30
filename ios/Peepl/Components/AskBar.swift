@@ -11,7 +11,7 @@ struct AskBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let f = nav.focus {
-                Button { nav.focus = nil; nav.push(.profile(f.id)) } label: {
+                Button { nav.backToFocus() } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "chevron.left").font(Theme.font(12, .semibold))
                         Text(f.name).font(Theme.font(13, .medium))

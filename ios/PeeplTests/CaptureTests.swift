@@ -95,6 +95,24 @@ final class CaptureTests: XCTestCase {
         XCTAssertEqual(m.name, "B"); XCTAssertEqual(m.does, "chef")
     }
 
+    func testTheMeetingYearIsNotPartOfMet() {
+        XCTAssertEqual(parse("Met Rae Okonjo in 2026 at a book club").met, "book club")
+        XCTAssertEqual(parse("Met Rae Okonjo in the summer of 2025 at a book club").met, "book club")
+        XCTAssertNil(parse("Met Rae Okonjo in 2026.").met)
+        XCTAssertEqual(parse("Met Rae Okonjo at 1984 Cafe.").met, "1984 Cafe")
+        var ai = Draft(); ai.met = "2026"
+        XCTAssertEqual(parse("Met Rae Okonjo in 2026 at a book club").merged(with: ai).met, "book club")
+    }
+
+    func testAYearFromTheModelIsNotAPlace() {
+        let regex = parse("Met Rae Okonjo in 2026 at a book club")
+        var ai = Draft(); ai.from = "2026"; ai.lives = "in 2026"
+        let m = regex.merged(with: ai)
+        XCTAssertNil(m.from); XCTAssertNil(m.lives)
+        var real = Draft(); real.from = "Lagos"
+        XCTAssertEqual(regex.merged(with: real).from, "Lagos")
+    }
+
     // MARK: 6c when you met
 
     func local(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 12) -> Date {

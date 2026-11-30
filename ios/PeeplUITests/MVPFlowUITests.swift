@@ -64,6 +64,30 @@ final class MVPFlowUITests: XCTestCase {
 
     // MARK: Connections: losing-touch nudge
 
+    /// A meeting in the current year is stored as today but reads as the year, so it can still be marked; the tap must redraw
+    /// the profile although `lastContacted` does not change.
+    func testMarkTalkedTodayOverACurrentYearMeeting() {
+        let app = launch(["-PeeplNoSeed", "YES"])
+        XCTAssertTrue(app.buttons["Add someone"].waitForExistence(timeout: 20))
+        app.buttons["Add someone"].tap()
+        let year = Calendar.current.component(.year, from: Date())
+        let field = app.textFields.matching(identifier: "composer").firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        field.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 10); sleep(1)
+        field.typeText("Met Rae Okonjo in \(year) at a book club")
+        app.buttons["Send"].tap()
+        XCTAssertTrue(app.buttons["openProfile"].waitForExistence(timeout: 30)); app.buttons["openProfile"].tap()
+
+        XCTAssertTrue(app.staticTexts["Last talked: \(year)"].waitForExistence(timeout: 20), "the year, not an invented day")
+        let mark = app.buttons["Mark talked today"]
+        XCTAssertTrue(mark.exists)
+        shot("MVP-talked-year")
+        mark.tap()
+        XCTAssertTrue(app.staticTexts["Last talked: Today"].waitForExistence(timeout: 10))
+        XCTAssertTrue(mark.waitForNonExistence(timeout: 10), "hidden once the line reads Today")
+        shot("MVP-talked-year-marked")
+    }
+
     /// Jordan Smith is always among the sample people (Diverse.keep) and was last in touch 2023-01-15 (closeness 1, 120 days),
     /// so he is the most overdue and tops "Reach out".
     func testReachOutAndTalkedToday() {
@@ -78,10 +102,11 @@ final class MVPFlowUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 20), "his profile")
         XCTAssertTrue(has(app, "Haven't talked in"), "the losing-touch card")
-        app.buttons["Talked today"].tap()
+        app.buttons["Mark talked today"].tap()
         XCTAssertTrue(has(app, "Marked as talked today"))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Haven't talked in")).firstMatch.waitForNonExistence(timeout: 10), "card gone")
-        XCTAssertTrue(app.buttons["Talked today"].waitForNonExistence(timeout: 10), "hidden once it is today")
+        XCTAssertTrue(app.staticTexts["Last talked: Today"].waitForExistence(timeout: 10), "the line takes the card's place")
+        XCTAssertTrue(app.buttons["Mark talked today"].waitForNonExistence(timeout: 10), "hidden once it is today")
         shot("MVP-talked-today")
 
         app.buttons["Back"].tap()

@@ -21,14 +21,6 @@ final class CoverChecklistTests: XCTestCase {
         XCTAssertEqual(CoverTicks.update(t, text: "", people: [], today: today), t)
     }
 
-    func testEndsAtThreePeople() {
-        let d = defaults()
-        XCTAssertFalse(OnboardingState.endCoverIfDone(peopleCount: 2, defaults: d))
-        XCTAssertFalse(d.bool(forKey: OnboardingState.firstAddKey))
-        XCTAssertTrue(OnboardingState.endCoverIfDone(peopleCount: 3, defaults: d))
-        XCTAssertTrue(d.bool(forKey: OnboardingState.firstAddKey))
-    }
-
     func testCoachOnlyEmptyOnceNotReplay() {
         let d = defaults()
         XCTAssertFalse(OnboardingState.shouldCoach(defaults: d, peopleCount: 1, layersEmpty: true))

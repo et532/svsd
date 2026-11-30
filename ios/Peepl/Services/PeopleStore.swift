@@ -2,6 +2,37 @@ import Foundation
 import SwiftData
 
 enum PeopleStore {
+    /// Manual "talked today" marks (person id -> day), outside the store like the snooze.
+    static let marksKey = "peepl.talkedMarks"
+    static func talkedMarks() -> [String: String] { UserDefaults.standard.dictionary(forKey: marksKey) as? [String: String] ?? [:] }
+    private static func setTalkedMark(_ id: String, _ day: String?) {
+        var all = talkedMarks(); all[id] = day; UserDefaults.standard.set(all, forKey: marksKey)
+    }
+
+    /// The day a (maybe partial) date counts as contact: "yyyy-MM" is that month's last day, "yyyy" Dec 31, never after `today`.
+    /// Not `Capture.padDate`, which picks mid-period for sorting.
+    static func contactDay(_ date: String, today: String = Capture.today()) -> String {
+        var day = String(date.prefix(10))
+        if date.count == 4 { day = date + "-12-31" }
+        let p = date.split(separator: "-").compactMap { Int($0) }
+        let cal = Calendar(identifier: .gregorian)
+        if date.count == 7, p.count == 2, let start = cal.date(from: DateComponents(year: p[0], month: p[1], day: 1)),
+           let days = cal.range(of: .day, in: .month, for: start) { day = "\(date)-\(days.count)" }
+        return min(day, today)
+    }
+
+    /// Every change to "last talked" goes through here. Someone who reads as dateless is flagged first (only them, only now),
+    /// so the new day can't turn into their "Met" date.
+    private static func setLastContact(_ p: Person, _ day: String) {
+        if MetDate.isDateless(p) { p.metDateUnknown = true }
+        p.lastContacted = day
+    }
+
+    /// "Last talked" only moves forward here, and the snooze clears only when it does.
+    private static func moveLastContact(_ p: Person, to day: String) {
+        if day > p.lastContacted { setLastContact(p, day); Nudges.clearSnooze(p.id) }
+    }
+
     /// Everyone with this name, ignoring case and accents.
     static func matches(name: String?, in context: ModelContext) -> [Person] {
         let fold = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
@@ -18,21 +49,23 @@ enum PeopleStore {
         var id = Capture.slug(name)
         while taken.contains(id) { id = "\(Capture.slug(name))-\(Capture.uid())" }
         let today = Capture.today()
+        let metDate = Capture.parseMetDate(note, today: Date())
+        setTalkedMark(id, nil) // ids are reused after a delete
         var met = Capture.place(nil, fallback: "New York")
         met.context = draft.met ?? "Somewhere"
         let person = Person(
             id: id, name: name, context: draft.context ?? "unsorted", alsoContext: nil,
             profession: Capture.professionOf(draft), story: note.trimmingCharacters(in: .whitespacesAndNewlines),
             tags: Capture.tagsOf(draft), from: Capture.place(draft.from, fallback: "Unknown"), met: met,
-            livesNow: Capture.place(draft.lives, fallback: "Unknown"), lifeStage: Capture.parseLifeStage(note), lastContacted: today,
+            livesNow: Capture.place(draft.lives, fallback: "Unknown"), lifeStage: Capture.parseLifeStage(note),
+            lastContacted: metDate.map { contactDay($0, today: today) } ?? today,
             knows: [], mutualNotes: [:], closeness: 1)
         person.updatedAt = Date()
+        person.metDateUnknown = person.lifeStage != nil && metDate == nil // the first moment's "today" is not when you met
         context.insert(person)
-        for text in Capture.dedupeTodos([draft.follow, draft.goal, draft.remember]) {
-            person.addTodo(id: Capture.uid(), text: text)
-        }
+        for text in Capture.todosOf(draft) { person.addTodo(id: Capture.uid(), text: text) }
         person.moments.append(Moment(
-            id: Capture.uid(), date: Capture.parseMetDate(note, today: Date()) ?? today, title: draft.met.map { "Met at \($0)" } ?? "First meeting",
+            id: Capture.uid(), date: metDate ?? today, title: draft.met.map { "Met at \($0)" } ?? "First meeting",
             transcript: note.trimmingCharacters(in: .whitespacesAndNewlines), firstMeeting: true))
         let mutuals = draft.knowsIds + (mutualOf.map { [$0] } ?? [])
         for other in all where mutuals.contains(other.id) { link(person, other) }
@@ -40,14 +73,16 @@ enum PeopleStore {
         return person
     }
 
-    /// A note about someone you already have: it becomes a moment (plus any to-do) and, from a profile's mutual Add, a link.
-    /// Does not move lastContacted.
+    /// A note about someone you already have: it becomes a moment dated today (plus any to-do and interest tag) and,
+    /// from a profile's mutual Add, a link.
     @discardableResult
     static func addNote(_ draft: Draft, note: String, to person: Person, in context: ModelContext, mutualOf: String? = nil) -> Moment {
         let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let moment = Moment(id: Capture.uid(), date: Capture.today(), title: Capture.parseMoment(text).what ?? "New moment", transcript: text)
         person.moments.append(moment)
-        for t in Capture.dedupeTodos([draft.follow, draft.goal, draft.remember]) { person.addTodo(id: Capture.uid(), text: t) }
+        moveLastContact(person, to: moment.date)
+        for t in Capture.todosOf(draft) { person.addTodo(id: Capture.uid(), text: t) }
+        if let tag = Capture.interest(draft.remember) { addTag(tag, to: person, in: context) }
         if let mutualOf, let other = ((try? context.fetch(FetchDescriptor<Person>())) ?? []).first(where: { $0.id == mutualOf }) { link(person, other) }
         person.updatedAt = Date()
         try? context.save()
@@ -95,7 +130,7 @@ enum PeopleStore {
                             transcript: note.trimmingCharacters(in: .whitespacesAndNewlines))
         person.moments.append(moment)
         if let f = draft.follow { person.addTodo(id: Capture.uid(), text: f) }
-        if date > person.lastContacted { person.lastContacted = date; Nudges.clearSnooze(person.id) }
+        moveLastContact(person, to: date)
         person.closeness = min(3, (person.closeness ?? 1) + 1)
         person.updatedAt = Date()
         try? context.save()
@@ -111,9 +146,10 @@ enum PeopleStore {
         return "New moment saved for " + f.string(from: d)
     }
 
-    /// "Talked today": resets the clock (closeness unchanged) and clears any snooze.
+    /// "Talked today": resets the clock (closeness unchanged), remembers the mark and clears any snooze.
     static func talkedToday(_ person: Person, in context: ModelContext) {
-        person.lastContacted = Capture.today()
+        setLastContact(person, Capture.today())
+        setTalkedMark(person.id, person.lastContacted)
         Nudges.clearSnooze(person.id)
         person.updatedAt = Date()
         try? context.save()
@@ -166,10 +202,12 @@ enum PeopleStore {
     /// The first-meeting moment can be edited but never deleted.
     static func canDelete(_ m: Moment) -> Bool { !m.firstMeeting }
 
-    /// If the moment being removed or re-dated is the one that set "last talked" (`old` is its day), last contact falls back to the newest remaining moment.
-    private static func recalcLastContact(_ p: Person, was old: String) {
-        guard p.lastContacted == old, let newest = p.moments.map(\.date).max() else { return }
-        p.lastContacted = newest
+    /// Only if the moment being removed or re-dated is the one that set "last talked" (`was` is its contact day):
+    /// it becomes the later of the newest remaining moment and the manual mark. With neither, it stays.
+    private static func recalcLastContact(_ p: Person, was: String) {
+        guard p.lastContacted == was else { return }
+        let days = p.moments.map(\.date) + [talkedMarks()[p.id]].compactMap { $0 }
+        if let newest = days.map({ contactDay($0) }).max() { setLastContact(p, newest) }
     }
 
     /// An empty title keeps the old one. Editing the first meeting's date makes the date known.
@@ -180,7 +218,11 @@ enum PeopleStore {
         if m.transcript != nil { m.transcript = n.isEmpty ? nil : n } else { m.text = n.isEmpty ? nil : n }
         m.date = date
         if m.firstMeeting, date != old { p.metDateUnknown = false; p.lifeStage = nil } // a known date wins over the life stage
-        if date != old { recalcLastContact(p, was: old) }
+        if date != old {
+            let was = contactDay(old), now = contactDay(date)
+            if now > was { moveLastContact(p, to: now) }
+            recalcLastContact(p, was: was) // no-op if the line above moved it
+        }
         p.updatedAt = Date()
         try? context.save()
     }
@@ -192,7 +234,7 @@ enum PeopleStore {
         p.removedItemIds.append(m.id)
         p.moments.removeAll { $0.id == m.id }
         context.delete(m)
-        recalcLastContact(p, was: old)
+        recalcLastContact(p, was: contactDay(old))
         p.updatedAt = Date()
         try? context.save()
         return true
@@ -208,16 +250,17 @@ enum PeopleStore {
         }
     }
 
-    /// Saves an edit. The id never changes; a Place is rebuilt (new coordinates) only when its city text changed.
+    /// Saves an edit, writing only the fields that differ from `Edits(p)` (an untouched "Unknown" job or untrimmed story stays).
+    /// The id never changes; a Place is rebuilt (new coordinates) only when its city text changed.
     static func edit(_ p: Person, _ e: Edits, in context: ModelContext) {
         let t = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines) }
         let old = Edits(p)
-        if !t(e.name).isEmpty { p.name = t(e.name) }
-        p.profession = t(e.job)
-        if t(e.from) != old.from { p.from = Capture.place(t(e.from), fallback: "Unknown") }
-        if t(e.lives) != old.lives { p.livesNow = Capture.place(t(e.lives), fallback: "Unknown") }
-        if t(e.met) != old.met { p.met.context = t(e.met).isEmpty ? nil : t(e.met) }
-        p.story = t(e.story)
+        if e.name != old.name, !t(e.name).isEmpty { p.name = t(e.name) }
+        if e.job != old.job { p.profession = t(e.job) }
+        if e.from != old.from, t(e.from) != old.from { p.from = Capture.place(t(e.from), fallback: "Unknown") }
+        if e.lives != old.lives, t(e.lives) != old.lives { p.livesNow = Capture.place(t(e.lives), fallback: "Unknown") }
+        if e.met != old.met, t(e.met) != old.met { p.met.context = t(e.met).isEmpty ? nil : t(e.met) }
+        if e.story != old.story { p.story = t(e.story) }
         if e.closeness != old.closeness { p.closeness = e.closeness }
         p.updatedAt = Date()
         try? context.save()

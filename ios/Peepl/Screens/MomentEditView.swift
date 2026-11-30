@@ -19,7 +19,16 @@ struct MomentEditView: View {
         originalDate = moment.date
         _title = State(initialValue: moment.title)
         _note = State(initialValue: moment.transcript ?? moment.text ?? "")
-        _day = State(initialValue: Self.iso.date(from: String(moment.date.prefix(10))) ?? Date())
+        _day = State(initialValue: Self.pickerDay(moment.date))
+    }
+
+    /// Where the picker starts; a partial date ("2023", "2023-05") shows the day it counts as contact.
+    static func pickerDay(_ stored: String) -> Date { iso.date(from: PeopleStore.contactDay(stored)) ?? Date() }
+
+    /// The date to save: an untouched picker keeps the stored string, partial or not.
+    static func savedDate(_ picked: Date, stored: String) -> String {
+        let day = iso.string(from: picked)
+        return day == iso.string(from: pickerDay(stored)) ? stored : day
     }
 
     var body: some View {
@@ -50,8 +59,7 @@ struct MomentEditView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("MomentEditCancel") }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        let picked = Self.iso.string(from: day)
-                        PeopleStore.editMoment(moment, of: person, title: title, note: note, date: picked == String(originalDate.prefix(10)) ? originalDate : picked, in: context)
+                        PeopleStore.editMoment(moment, of: person, title: title, note: note, date: Self.savedDate(day, stored: originalDate), in: context)
                         dismiss()
                     }.accessibilityIdentifier("MomentEditSave")
                 }

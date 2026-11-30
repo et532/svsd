@@ -18,7 +18,9 @@ struct Draft: Equatable {
         guard let ai else { return self }
         var d = self
         d.name = ai.name ?? name; d.does = ai.does ?? does; d.company = ai.company ?? company
-        d.from = ai.from ?? from; d.lives = ai.lives ?? lives; d.met = ai.met ?? met
+        // a model can read "in 2026" as a place; a place with a digit in it is dropped
+        func place(_ v: String?) -> String? { v?.contains(where: \.isNumber) == true ? nil : v }
+        d.from = place(ai.from) ?? from; d.lives = place(ai.lives) ?? lives; d.met = ai.met.flatMap(metPlace) ?? met
         d.remember = ai.remember ?? remember; d.goal = ai.goal ?? goal; d.follow = ai.follow ?? follow
         d.what = ai.what ?? what; d.learned = ai.learned ?? learned; d.knows = ai.knows ?? knows
         d.knowsIds = ai.knowsIds.isEmpty ? knowsIds : ai.knowsIds
@@ -118,6 +120,10 @@ private let todoHead = rx(#"^(?:i\s+)?(?:wants?\s+to|should|need\s+to|to)\s+"#)
 private let todoPunct = rx(#"[^\p{L}\p{N} ]"#)
 private let spaces = rx(#"\s+"#)
 
+// "2026 at a book club" -> "book club": the year is when you met, not where
+private let metWhen = rx(#"^(?:(?:early|late|mid)[\s-]+)?(?:(?:spring|summer|fall|autumn|winter|\#(monthAlt))(?:\s+of)?\s+)?(?:19|20)\d{2}(?:\s+(?:at|in|through|during|via)\s+(?:(?:an?|the)\s+)?|$)"#, .caseInsensitive)
+private func metPlace(_ s: String) -> String? { let m = sub(metWhen, s); return m.isEmpty ? nil : m }
+
 // Rough coordinates for the places capture knows about. Anything else lands in New York.
 private let places: [String: (Double, Double)] = [
     "seattle": (47.606, -122.332), "brooklyn": (40.678, -73.944), "manhattan": (40.776, -73.971),
@@ -175,7 +181,7 @@ enum Capture {
         if var m = met {
             m = trim(m)
             m = sub(timeRx, m); m = sub(metTail, m); m = sub(metHead, m)
-            out.met = m
+            out.met = metPlace(m)
         }
         if let does = grp(first(doesRx, t), 0, t) {
             out.does = cut(trim(head(andRx, does)))
@@ -237,6 +243,15 @@ enum Capture {
         return kept.map(\.text)
     }
 
+    /// A new note's to-dos: the follow-up, and the goal as something to ask about. Interests are tags only.
+    static func todosOf(_ d: Draft) -> [String] {
+        let follow = dedupeTodos([d.follow])
+        let both = dedupeTodos([d.follow, d.goal]) // dedupe on the note's own words, before rephrasing
+        guard both.count > follow.count, let goal = both.last else { return follow }
+        let plan = trim(sub(rx(#"^wants?\s+to\b"#, .caseInsensitive), goal))
+        return plan.isEmpty ? follow : follow + ["Ask about their plan to \(plan)"]
+    }
+
     static func professionOf(_ d: Draft) -> String {
         guard let role = roleOf(d) else { return "Unknown" }
         let title = role.prefix(1).uppercased() + role.dropFirst()
@@ -279,7 +294,7 @@ enum Capture {
     }
 
     /// "Loves pottery" -> "pottery"; "Climbs Tuesdays" -> "climbs".
-    private static func interest(_ remember: String?) -> String? {
+    static func interest(_ remember: String?) -> String? {
         guard let remember else { return nil }
         let words = sub(intoHead, remember.lowercased(), "loves").split(whereSeparator: \.isWhitespace).map(String.init)
         guard let w0 = words.first else { return nil }
@@ -424,13 +439,17 @@ enum MetDate {
         return "Met \(Calendar.current.shortMonthSymbols[m - 1]) \(p[0])"
     }
 
-    /// Dateless rule (no schema change): createPerson stores the first moment as today when the note names no date, so a person
-    /// with a display life stage whose first moment is on their lastContacted day (both "today" at creation), or who has no
-    /// moments, has no known meeting date. Sample people have older dated first moments, so they keep their dates.
-    /// Limit: once the person is contacted on a later day the dates differ and the date label shows; fix would need a schema flag.
-    static func label(for p: Person) -> String {
+    /// createPerson stores the first moment as today when the note names no date, and sets `metDateUnknown` if there is a life stage.
+    /// Fallback for people saved before that flag was set: a display life stage, first moment on the lastContacted day (or no
+    /// moments) and no date in the story. Sample people have older dated first moments, so they keep their dates.
+    /// PeopleStore sets the flag on them before it changes lastContacted, so the fallback keeps holding.
+    static func isDateless(_ p: Person) -> Bool {
         let first = p.moments.first(where: \.firstMeeting)
-        let dateless = stageText[p.lifeStage ?? ""] != nil && (first == nil || first!.date == p.lastContacted)
-        return label(dateless ? nil : (first?.date ?? p.lastContacted), lifeStage: p.lifeStage)
+        return p.metDateUnknown || stageText[p.lifeStage ?? ""] != nil && (first == nil || first!.date == p.lastContacted)
+            && Capture.parseMetDate(p.story, today: Date()) == nil
+    }
+
+    static func label(for p: Person) -> String {
+        label(isDateless(p) ? nil : (p.moments.first(where: \.firstMeeting)?.date ?? p.lastContacted), lifeStage: p.lifeStage)
     }
 }

@@ -53,7 +53,6 @@ struct AddView: View {
     @State private var session = AddSession()
     private var note: String { get { session.note } nonmutating set { session.note = newValue } }
     private var ticked: Set<CoverRow> { get { session.ticked } nonmutating set { session.ticked = newValue } }
-    @State private var showCover = !UserDefaults.standard.bool(forKey: OnboardingState.firstAddKey)
     @State private var composerKey = 0 // a new key remounts the composer, which autofocuses: the keyboard comes back after Add another
     @State private var tickTask: Task<Void, Never>?
     @Namespace private var ns
@@ -143,7 +142,7 @@ struct AddView: View {
         .sensoryFeedback(.success, trigger: phaseKey) { _, new in new >= 3 && new != 5 } // the result card landed
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
-                if showCover, case .idle = phase { CoverChecklist(ticked: ticked).transition(.opacity) }
+                if case .idle = phase { CoverChecklist(ticked: ticked).transition(.opacity) }
                 Composer(placeholder: MeetWhere.saved().first?.addPlaceholder ?? MeetWhere.defaultPlaceholder, autofocus: true, onSend: send, people: people,
                          primer: true, onText: coverText).id(composerKey)
             }
@@ -171,15 +170,12 @@ struct AddView: View {
 
     /// 300 ms after the last change; ticks only grow.
     private func coverText(_ t: String) {
-        guard showCover else { return }
         tickTask?.cancel()
         tickTask = Task {
             try? await Task.sleep(for: .milliseconds(300))
             if !Task.isCancelled { ticked = CoverTicks.update(ticked, text: t, people: people) }
         }
     }
-
-    private func endCover() { OnboardingState.endCoverIfDone(peopleCount: (try? context.fetchCount(FetchDescriptor<Person>())) ?? 0) }
 
     private func title(_ s: String) -> some View {
         Text(s).font(Theme.font(28, .light)).tracking(-1.1).foregroundStyle(Theme.ink)
@@ -193,12 +189,14 @@ struct AddView: View {
     }
 
     private func candidateRow(_ p: Person, action: String? = nil) -> some View {
-        HStack(spacing: 12) {
+        let last = LastTalked.shown(p.lastContacted, moments: p.moments.map(\.date), mark: PeopleStore.talkedMarks()[p.id])
+        let talked = "Last talked \(LastTalked.monthYear(last))"
+        return HStack(spacing: 12) {
             Avatar(id: p.id, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(p.name).font(Theme.font(16, .medium)).foregroundStyle(Theme.ink)
-                Text(p.subtitle.isEmpty ? "Last updated \(monthYear(p.lastContacted))" : p.subtitle).font(Theme.font(13)).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                if !p.subtitle.isEmpty { Text("Last updated \(monthYear(p.lastContacted))").font(Theme.font(12)).foregroundStyle(Theme.inkMuted) }
+                Text(p.subtitle.isEmpty ? talked : p.subtitle).font(Theme.font(13)).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                if !p.subtitle.isEmpty { Text(talked).font(Theme.font(12)).foregroundStyle(Theme.inkMuted) }
                 if let action { Text(action).font(Theme.font(13, .medium)).foregroundStyle(Theme.ink) }
             }
             Spacer()
@@ -233,7 +231,7 @@ struct AddView: View {
                 let (made, merged) = await AddMany.create(notes, people: people, in: context, aiFor: { await LocalAI.readNote($0) })
                 let fresh = made.filter { !merged.contains($0.id) }
                 session.saved += fresh.count; nav.justAdded += fresh.map(\.id)
-                phase = .doneMany(made, merged: merged); endCover()
+                phase = .doneMany(made, merged: merged)
             }
             return
         }
@@ -249,7 +247,6 @@ struct AddView: View {
         let p = PeopleStore.createPerson(d, note: text, in: context, mutualOf: mutualOf)
         session.saved += 1; nav.justAdded.append(p.id)
         phase = .done(p)
-        endCover()
     }
 
     private func addToProfile(_ p: Person, _ d: Draft) {
@@ -257,13 +254,6 @@ struct AddView: View {
         nav.say("Added to \(p.firstName)'s profile")
         nav.replaceTop(.profile(p.id))
     }
-}
-
-/// "2026-10-22" -> "Oct 2026"
-private func monthYear(_ iso: String) -> String {
-    let p = iso.split(separator: "-")
-    guard p.count >= 2, let m = Int(p[1]), (1...12).contains(m) else { return iso }
-    return "\(Calendar.current.shortMonthSymbols[m - 1]) \(p[0])"
 }
 
 /// Entrance for one item of a stagger; shows at once under Reduce Motion.

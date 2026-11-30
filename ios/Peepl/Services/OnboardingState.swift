@@ -7,17 +7,11 @@ enum OnboardingState {
     static let skipKey = "PeeplSkipOnboarding" // launch argument -PeeplSkipOnboarding YES
     static let lastStep = 8
     static let coachKey = "peepl.firstRunCoachSeen"
-    static let firstAddKey = "peepl.firstAddSeen"
     static let micPrimerKey = "peepl.micPrimerSeen"
 
     /// 6a: the coach shows once, only on an empty store, never in replay or over Add / Find / a profile.
     static func shouldCoach(defaults: UserDefaults = .standard, peopleCount: Int, layersEmpty: Bool, replay: Bool = false) -> Bool {
         !replay && peopleCount == 0 && layersEmpty && !defaults.bool(forKey: coachKey)
-    }
-    /// 6b: the checklist ends once three people are saved; observed at the end of a save.
-    @discardableResult static func endCoverIfDone(peopleCount: Int, defaults: UserDefaults = .standard) -> Bool {
-        if peopleCount >= 3 { defaults.set(true, forKey: firstAddKey) }
-        return peopleCount >= 3
     }
 
     /// Replay (Settings) ends without touching any gate flag; a first run marks onboarding done. Step 7's answers are saved as they are picked.

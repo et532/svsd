@@ -13,6 +13,8 @@ Platform: **iOS 26+, iPhone only, portrait**, Xcode 27.2, SwiftUI + SwiftData, n
 
 ## 2. Status (2026-11-16)
 
+**Profile fixes (2026-11-30): done, merged into `features-v2`, not pushed.** `p1-data` (`9aa4f35`: last-talked and to-do rules), `p2-profile-ui` (`7d18c0c`: tag height, Remind me shadow, editable Where tiles), `p3-scroll` (`e679a9a`: Last talked line, scroll kept on return, `PeopleStore.edit` leaves unchanged fields alone). The p3 branch holds all three: 302 unit tests, 1 skipped, 0 failures. UI tests have one known hang and 8 failures tied to a stale simulator store (see `DECISIONS.md` 2026-11-30). Not checked on a physical device. Run `xcodegen generate` in `ios/` (`PlaceEditView.swift` is new). Known issues, not in this milestone: clearing Met can show a stored city that was only the invented "New York" fallback; a note added to an existing person is dated today even if it names an earlier day; a note like "in 2026" can be saved as From.
+
 Milestones M0 and M1 are done. M1 added the test target (24 tests), `Logic/` capture parsing, `Services/` AI client, tab shell, profile and Add + Composer. Open M1 items: the Add screen echoed the typed note twice in a manager screenshot (probably simulator text injection, unconfirmed); the "Which Jordan" picker and profile "Add a moment" were covered by tests only, not driven in the UI. Nothing is committed. Next: M2 / M3 / M4.
 
 Animation plan (`ios/ANIMATION_PLAN.md`): M1 Foundation done 2026-11-22 (`Motion.swift`, shared `Components/Shimmer.swift`; validator PASS, simulator-SDK build only). Next: apply `PressStyle` and the P0 items.

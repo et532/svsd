@@ -28,7 +28,8 @@ struct GrowTransition: Transition {
     func body(content: Content, phase: TransitionPhase) -> some View {
         let p = phase.isIdentity ? 1.0 : 0
         content
-            .modifier(GrowEffect(from: from, to: to, progress: p))
+            // drawing only: if layout saw the move, the page lost its top safe area mid-flight, so its top was cut square and the buttons hit the edge
+            .modifier(GrowEffect(from: from, to: to, progress: p).ignoredByLayout())
             .clipShape(GrowShape(from: from, to: to, progress: p))
             .opacity(p)
     }
@@ -51,7 +52,8 @@ private struct GrowShape: Shape {
     func path(in r: CGRect) -> Path {
         func lerp(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * progress }
         let rect = CGRect(x: lerp(from.minX, to.minX), y: lerp(from.minY, to.minY), width: lerp(from.width, to.width), height: lerp(from.height, to.height))
-        return Path(roundedRect: rect, cornerRadius: lerp(min(20, from.height / 2), 0), style: .continuous)
+        // rounded like the banner's bottom all the way up; square only at rest, where 28 pt sits inside the screen's own corners
+        return Path(roundedRect: rect, cornerRadius: progress < 1 ? lerp(min(20, from.height / 2), 28) : 0, style: .continuous)
     }
 }
 
