@@ -270,6 +270,19 @@ final class LastTalkedTests: XCTestCase {
         XCTAssertEqual(line(), "Today")
     }
 
+    /// `lastContacted` is already today, but the line reads the year: marking must still turn it into "Today".
+    func testMarkingTalkedTodayOverAClampedMeetingReadsToday() throws {
+        let ctx = ModelContext(try makeContainer())
+        let year = String(Capture.today().prefix(4))
+        let p = create("Met Lee Wong in \(year) at a book club", ctx)
+        func line() -> String { LastTalked.line(p.lastContacted, moments: p.moments.map(\.date), mark: PeopleStore.talkedMarks()[p.id]) }
+        XCTAssertEqual(p.lastContacted, Capture.today())
+        XCTAssertEqual(line(), year)
+        PeopleStore.talkedToday(p, in: ctx)
+        XCTAssertEqual(p.lastContacted, Capture.today())
+        XCTAssertEqual(line(), "Today")
+    }
+
     func testUntouchedDatePickerKeepsTheStoredString() {
         for stored in ["2023", "2023-05", "2023-05-10"] {
             XCTAssertEqual(MomentEditView.savedDate(MomentEditView.pickerDay(stored), stored: stored), stored)

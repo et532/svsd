@@ -188,7 +188,8 @@ struct ProfileView: View {
         Button(action: action) { ProfileChip(text: t, button: true).hitArea(0, 6) }.buttonStyle(PressStyle(scale: 0.95))
     }
 
-    /// Losing-touch card when due; otherwise when you last talked, with the button (hidden once it is today).
+    /// Losing-touch card when due; otherwise when you last talked, with the button (hidden only when the line reads "Today":
+    /// `lastContacted` can be today underneath a year or month meeting, and that can still be marked).
     @ViewBuilder private var touch: some View {
         if isDue, let d = Nudges.daysSince(person.lastContacted, today: Capture.today()) {
             VStack(alignment: .leading, spacing: 10) {
@@ -203,10 +204,10 @@ struct ProfileView: View {
             .frame(maxWidth: .infinity, alignment: .leading).padding(16).glass(20)
             .transition(tr(.opacity))
         } else {
+            let line = LastTalked.line(person.lastContacted, moments: person.moments.map(\.date), mark: PeopleStore.talkedMarks()[person.id])
             HStack(spacing: 8) {
-                Text("Last talked: \(LastTalked.line(person.lastContacted, moments: person.moments.map(\.date), mark: PeopleStore.talkedMarks()[person.id]))")
-                    .font(Theme.font(13)).foregroundStyle(Theme.inkMuted).frame(maxWidth: .infinity, alignment: .leading)
-                if person.lastContacted != Capture.today() { pill("Mark talked today", talked) }
+                Text("Last talked: \(line)").font(Theme.font(13)).foregroundStyle(Theme.inkMuted).frame(maxWidth: .infinity, alignment: .leading)
+                if line != "Today" { pill("Mark talked today", talked) }
             }
         }
     }
