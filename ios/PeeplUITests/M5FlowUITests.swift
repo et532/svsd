@@ -115,6 +115,47 @@ final class M5FlowUITests: XCTestCase {
         shot("M5-deleted")
     }
 
+    /// Drags the profile up (held at the end, so it doesn't coast) until "View connections" is clear of the composer,
+    /// and returns where it came to rest. The banner has collapsed by then.
+    func scrollToMutuals(_ app: XCUIApplication) -> CGRect {
+        let link = app.buttons["View connections"]
+        for _ in 0..<6 where link.frame.midY > app.frame.height - 260 {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -300)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        return resting(link)
+    }
+
+    func resting(_ element: XCUIElement) -> CGRect {
+        var last = element.frame
+        for _ in 0..<20 { Thread.sleep(forTimeInterval: 0.4); if element.frame == last { break }; last = element.frame }
+        return last
+    }
+
+    func testBackPillReturnsToTheSameScrollAndOtherWaysOpenAtTheTop() {
+        let app = launch(["-findQuery", "open Jordan Lee"])
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 30))
+        let link = app.buttons["View connections"]
+        let top = resting(link), before = scrollToMutuals(app)
+        XCTAssertLessThan(before.minY, top.minY - 100, "scrolled well past the banner")
+        shot("P3-pill-before")
+        link.tap()
+        XCTAssertTrue(app.buttons["Back to Jordan"].waitForExistence(timeout: 10))
+        app.buttons["Back to Jordan"].tap()
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 10))
+        XCTAssertEqual(resting(link).minY, before.minY, accuracy: 2, "the pill reopens the page where it was left")
+        shot("P3-pill-after") // the banner is collapsed to match
+
+        app.buttons["Back"].tap()
+        let pill = app.buttons["View Jordan Lee"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 10))
+        sleep(1)
+        pill.tap() // any other way in opens at the top
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 10))
+        XCTAssertEqual(resting(link).minY, top.minY, accuracy: 2, "the mindmap's name pill opens at the top")
+        shot("P3-pill-top")
+    }
+
     func testAddMutualLinksBothWays() {
         let app = launch(["-findQuery", "open Jordan Lee"])
         XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 30))

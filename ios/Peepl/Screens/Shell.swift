@@ -21,8 +21,10 @@ struct PeopleFilter: Equatable { var ids: [String]; var label: String }
     private var serial = 0
     var showFilter: PeopleFilter?
     var tab: Tab = .connections // here so Find can say "in your list" / "on the mindmap"
-    /// A profile's "View connections": who the mindmap focuses, with a "← Name" pill back to them.
-    var focus: (id: String, name: String)?
+    /// A profile's "View connections": who the mindmap focuses, with a "← Name" pill back to them at the scroll they left.
+    var focus: (id: String, name: String, scroll: CGFloat)?
+    /// Set only by that pill: the offset the profile it reopens takes as it appears.
+    @ObservationIgnored private var restore: (id: String, scroll: CGFloat)?
     /// A moment that was just logged from Add: their profile opens with it expanded.
     var fresh: String?
     var toast: String?
@@ -48,7 +50,7 @@ struct PeopleFilter: Equatable { var ids: [String]; var label: String }
         if frame.width > 0, layers.last == .profile(id), let k = keys.last { growFrom[k] = frame }
     }
 
-    func push(_ l: Layer) { if layers.last != l { dragProgress = 0; layers.append(l) } } // a double tap must not stack the same screen twice
+    func push(_ l: Layer) { if layers.last != l { restore = nil; dragProgress = 0; layers.append(l) } } // a double tap must not stack the same screen twice
     /// Resigning in the same transaction as the removal makes the system keyboard slide down with the layer's shrink, not after it.
     func pop() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); _ = layers.popLast() }
     func replaceTop(_ l: Layer) {
@@ -57,11 +59,24 @@ struct PeopleFilter: Equatable { var ids: [String]; var label: String }
         // a fresh key, or the new screen is the old view in place and keeps Add's circle clip (a sliver cut off the profile banner's corner)
         serial += 1; keys[keys.count - 1] = serial
     }
-    func viewConnections(_ p: Person) { layers = []; tab = .mindmap; focus = (p.id, p.firstName) }
+    func viewConnections(_ p: Person, scroll: CGFloat = 0) { layers = []; tab = .mindmap; focus = (p.id, p.firstName, scroll) }
+    func backToFocus() {
+        guard let f = focus else { return }
+        focus = nil
+        push(.profile(f.id))
+        restore = (f.id, f.scroll)
+    }
+    /// Where `id`'s profile should open, once; nil = at the top.
+    func takeScroll(_ id: String) -> CGFloat? {
+        guard let r = restore, r.id == id else { return nil }
+        restore = nil
+        return r.scroll
+    }
     /// A person is being deleted: nothing may still point at them.
     func forget(_ id: String) {
         layers.removeAll { $0 == .profile(id) }
         if focus?.id == id { focus = nil }
+        if restore?.id == id { restore = nil }
         showFilter?.ids.removeAll { $0 == id }
         if showFilter?.ids.isEmpty == true { showFilter = nil }
     }

@@ -231,6 +231,45 @@ final class LastTalkedTests: XCTestCase {
         XCTAssertEqual(p.tags, ["a", "pottery"]); XCTAssertTrue(p.todos.isEmpty)
     }
 
+    /// The profile line and the Add card's month-year, for `last` with these moment dates.
+    private func wording(_ last: String, _ moments: [String], mark: String? = nil, today: String = "2026-11-10") -> [String] {
+        [LastTalked.line(last, moments: moments, mark: mark, today: today),
+         LastTalked.monthYear(LastTalked.shown(last, moments: moments, mark: mark))]
+    }
+
+    func testLastTalkedWordingForFullDates() {
+        XCTAssertEqual(wording("2026-11-10", ["2026-11-10"]), ["Today", "Nov 2026"])
+        XCTAssertEqual(wording("2026-11-09", ["2026-11-09"]), ["Yesterday", "Nov 2026"])
+        XCTAssertEqual(wording("2025-12-31", [], today: "2026-01-01"), ["Yesterday", "Dec 2025"])
+        XCTAssertEqual(wording("2026-03-05", ["2026-03-05"]), ["Mar 5, 2026", "Mar 2026"])
+        XCTAssertEqual(wording("2026-03-05", []), ["Mar 5, 2026", "Mar 2026"], "no moment on it, no partial one around it")
+    }
+
+    func testLastTalkedNeverInventsADayForAPartialDate() {
+        XCTAssertEqual(wording("2023-12-31", ["2023"]), ["2023", "2023"])
+        XCTAssertEqual(wording("2023-12-31", ["2023-12"]), ["Dec 2023", "Dec 2023"])
+        XCTAssertEqual(wording("2023-12-31", ["2023", "2023-12"]), ["Dec 2023", "Dec 2023"], "the finer one")
+        XCTAssertEqual(wording("2026-11-10", ["2026"]), ["2026", "2026"], "clamped to the day added, even when that is today")
+        XCTAssertEqual(wording("2026-11-02", ["2026-11"]), ["Nov 2026", "Nov 2026"], "clamped, an earlier day in the period")
+        XCTAssertEqual(wording("2025-03-05", ["2023"]), ["Mar 5, 2025", "Mar 2025"], "outside the period")
+    }
+
+    func testARealDayWinsOverAPartialDate() {
+        XCTAssertEqual(wording("2023-12-31", ["2023", "2023-12-31"]), ["Dec 31, 2023", "Dec 2023"])
+        XCTAssertEqual(wording("2026-11-10", ["2026-11"], mark: "2026-11-10"), ["Today", "Nov 2026"])
+        XCTAssertEqual(wording("2026-11-02", ["2026"], mark: "2026-11-02"), ["Nov 2, 2026", "Nov 2026"])
+        XCTAssertEqual(wording("2023-12-31", ["2023"], mark: "2022-01-01"), ["2023", "2023"], "a mark on another day does not")
+    }
+
+    func testLastTalkedWordingAfterCreatingFromAYear() throws {
+        let ctx = ModelContext(try makeContainer())
+        let p = create("Met Lee Wong in 2019 at a book club", ctx)
+        func line() -> String { LastTalked.line(p.lastContacted, moments: p.moments.map(\.date), mark: PeopleStore.talkedMarks()[p.id]) }
+        XCTAssertEqual(line(), "2019")
+        PeopleStore.talkedToday(p, in: ctx)
+        XCTAssertEqual(line(), "Today")
+    }
+
     func testUntouchedDatePickerKeepsTheStoredString() {
         for stored in ["2023", "2023-05", "2023-05-10"] {
             XCTAssertEqual(MomentEditView.savedDate(MomentEditView.pickerDay(stored), stored: stored), stored)

@@ -78,10 +78,11 @@ final class MVPFlowUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 20), "his profile")
         XCTAssertTrue(has(app, "Haven't talked in"), "the losing-touch card")
-        app.buttons["Talked today"].tap()
+        app.buttons["Mark talked today"].tap()
         XCTAssertTrue(has(app, "Marked as talked today"))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Haven't talked in")).firstMatch.waitForNonExistence(timeout: 10), "card gone")
-        XCTAssertTrue(app.buttons["Talked today"].waitForNonExistence(timeout: 10), "hidden once it is today")
+        XCTAssertTrue(app.staticTexts["Last talked: Today"].waitForExistence(timeout: 10), "the line takes the card's place")
+        XCTAssertTrue(app.buttons["Mark talked today"].waitForNonExistence(timeout: 10), "hidden once it is today")
         shot("MVP-talked-today")
 
         app.buttons["Back"].tap()
