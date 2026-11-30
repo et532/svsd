@@ -436,11 +436,14 @@ enum MetDate {
     /// createPerson stores the first moment as today when the note names no date, and sets `metDateUnknown` if there is a life stage.
     /// Fallback for people saved before that flag was set: a display life stage, first moment on the lastContacted day (or no
     /// moments) and no date in the story. Sample people have older dated first moments, so they keep their dates.
-    /// Limit (those older people only): once contacted on a later day the dates differ and the date label shows.
-    static func label(for p: Person) -> String {
+    /// PeopleStore sets the flag on them before it changes lastContacted, so the fallback keeps holding.
+    static func isDateless(_ p: Person) -> Bool {
         let first = p.moments.first(where: \.firstMeeting)
-        let dateless = p.metDateUnknown || stageText[p.lifeStage ?? ""] != nil && (first == nil || first!.date == p.lastContacted)
+        return p.metDateUnknown || stageText[p.lifeStage ?? ""] != nil && (first == nil || first!.date == p.lastContacted)
             && Capture.parseMetDate(p.story, today: Date()) == nil
-        return label(dateless ? nil : (first?.date ?? p.lastContacted), lifeStage: p.lifeStage)
+    }
+
+    static func label(for p: Person) -> String {
+        label(isDateless(p) ? nil : (p.moments.first(where: \.firstMeeting)?.date ?? p.lastContacted), lifeStage: p.lifeStage)
     }
 }

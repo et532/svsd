@@ -163,6 +163,47 @@ final class LastTalkedTests: XCTestCase {
         XCTAssertEqual(MetDate.label(for: p), "Met Sep 2014")
     }
 
+    func testOlderDatelessPeopleKeepTheLabelThroughEveryLastTalkedChange() throws {
+        let ctx = ModelContext(try makeContainer())
+        let changes: [(String, (Person) -> Void)] = [
+            ("addNote", { PeopleStore.addNote(Draft(), note: "Coffee", to: $0, in: ctx) }),
+            ("addMoment", { PeopleStore.addMoment(to: $0, note: "Coffee", in: ctx) }),
+            ("talkedToday", { PeopleStore.talkedToday($0, in: ctx) }),
+            ("edit forward", { self.edit($0, 1, "2025-05-01", ctx) }),
+            ("delete", { PeopleStore.deleteMoment(self.moment($0, 1), of: $0, in: ctx) }),
+        ]
+        for (name, change) in changes {
+            // saved before the flag; the newer m2 is what a delete falls back to
+            let p = person(ctx, last: "2025-03-01", moments: ["2025-03-01", "2025-03-01", "2025-04-01"])
+            p.lifeStage = "college"
+            XCTAssertEqual(MetDate.label(for: p), "Met in college", name)
+            change(p)
+            XCTAssertNotEqual(p.lastContacted, "2025-03-01", name)
+            XCTAssertEqual(MetDate.label(for: p), "Met in college", name)
+            edit(p, 0, "2014-09-01", ctx)
+            XCTAssertFalse(p.metDateUnknown, name)
+            XCTAssertEqual(MetDate.label(for: p), "Met Sep 2014", name)
+            PeopleStore.delete([p], in: ctx)
+        }
+    }
+
+    func testEditingAnOlderDatelessFirstMeetingForwardShowsItsDate() throws {
+        let ctx = ModelContext(try makeContainer())
+        let p = person(ctx, last: "2025-03-01", moments: ["2025-03-01"])
+        p.lifeStage = "college"
+        edit(p, 0, "2025-06-01", ctx) // also moves last talked: the flag must not come back
+        XCTAssertEqual(p.lastContacted, "2025-06-01"); XCTAssertFalse(p.metDateUnknown)
+        XCTAssertEqual(MetDate.label(for: p), "Met Jun 2025")
+    }
+
+    func testADatedPersonIsNotFlaggedByALastTalkedChange() throws {
+        let ctx = ModelContext(try makeContainer())
+        let p = person(ctx, last: "2025-04-01", moments: ["2025-03-01"])
+        p.lifeStage = "college"
+        PeopleStore.talkedToday(p, in: ctx)
+        XCTAssertFalse(p.metDateUnknown); XCTAssertEqual(MetDate.label(for: p), "Met Mar 2025")
+    }
+
     func testTodosAreFollowUpsAndGoalsOnly() {
         var d = Draft(); d.remember = "loves trail running"
         XCTAssertEqual(Capture.todosOf(d), [])

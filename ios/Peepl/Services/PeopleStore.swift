@@ -21,9 +21,16 @@ enum PeopleStore {
         return min(day, today)
     }
 
+    /// Every change to "last talked" goes through here. Someone who reads as dateless is flagged first (only them, only now),
+    /// so the new day can't turn into their "Met" date.
+    private static func setLastContact(_ p: Person, _ day: String) {
+        if MetDate.isDateless(p) { p.metDateUnknown = true }
+        p.lastContacted = day
+    }
+
     /// "Last talked" only moves forward here, and the snooze clears only when it does.
     private static func moveLastContact(_ p: Person, to day: String) {
-        if day > p.lastContacted { p.lastContacted = day; Nudges.clearSnooze(p.id) }
+        if day > p.lastContacted { setLastContact(p, day); Nudges.clearSnooze(p.id) }
     }
 
     /// Everyone with this name, ignoring case and accents.
@@ -141,7 +148,7 @@ enum PeopleStore {
 
     /// "Talked today": resets the clock (closeness unchanged), remembers the mark and clears any snooze.
     static func talkedToday(_ person: Person, in context: ModelContext) {
-        person.lastContacted = Capture.today()
+        setLastContact(person, Capture.today())
         setTalkedMark(person.id, person.lastContacted)
         Nudges.clearSnooze(person.id)
         person.updatedAt = Date()
@@ -200,7 +207,7 @@ enum PeopleStore {
     private static func recalcLastContact(_ p: Person, was: String) {
         guard p.lastContacted == was else { return }
         let days = p.moments.map(\.date) + [talkedMarks()[p.id]].compactMap { $0 }
-        if let newest = days.map({ contactDay($0) }).max() { p.lastContacted = newest }
+        if let newest = days.map({ contactDay($0) }).max() { setLastContact(p, newest) }
     }
 
     /// An empty title keeps the old one. Editing the first meeting's date makes the date known.
