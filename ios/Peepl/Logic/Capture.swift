@@ -18,7 +18,9 @@ struct Draft: Equatable {
         guard let ai else { return self }
         var d = self
         d.name = ai.name ?? name; d.does = ai.does ?? does; d.company = ai.company ?? company
-        d.from = ai.from ?? from; d.lives = ai.lives ?? lives; d.met = ai.met ?? met
+        // a model can read "in 2026" as a place; a place with a digit in it is dropped
+        func place(_ v: String?) -> String? { v?.contains(where: \.isNumber) == true ? nil : v }
+        d.from = place(ai.from) ?? from; d.lives = place(ai.lives) ?? lives; d.met = ai.met.flatMap(metPlace) ?? met
         d.remember = ai.remember ?? remember; d.goal = ai.goal ?? goal; d.follow = ai.follow ?? follow
         d.what = ai.what ?? what; d.learned = ai.learned ?? learned; d.knows = ai.knows ?? knows
         d.knowsIds = ai.knowsIds.isEmpty ? knowsIds : ai.knowsIds
@@ -118,6 +120,10 @@ private let todoHead = rx(#"^(?:i\s+)?(?:wants?\s+to|should|need\s+to|to)\s+"#)
 private let todoPunct = rx(#"[^\p{L}\p{N} ]"#)
 private let spaces = rx(#"\s+"#)
 
+// "2026 at a book club" -> "book club": the year is when you met, not where
+private let metWhen = rx(#"^(?:(?:early|late|mid)[\s-]+)?(?:(?:spring|summer|fall|autumn|winter|\#(monthAlt))(?:\s+of)?\s+)?(?:19|20)\d{2}(?:\s+(?:at|in|through|during|via)\s+(?:(?:an?|the)\s+)?|$)"#, .caseInsensitive)
+private func metPlace(_ s: String) -> String? { let m = sub(metWhen, s); return m.isEmpty ? nil : m }
+
 // Rough coordinates for the places capture knows about. Anything else lands in New York.
 private let places: [String: (Double, Double)] = [
     "seattle": (47.606, -122.332), "brooklyn": (40.678, -73.944), "manhattan": (40.776, -73.971),
@@ -175,7 +181,7 @@ enum Capture {
         if var m = met {
             m = trim(m)
             m = sub(timeRx, m); m = sub(metTail, m); m = sub(metHead, m)
-            out.met = m
+            out.met = metPlace(m)
         }
         if let does = grp(first(doesRx, t), 0, t) {
             out.does = cut(trim(head(andRx, does)))
