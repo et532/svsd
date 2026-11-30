@@ -433,13 +433,13 @@ enum MetDate {
         return "Met \(Calendar.current.shortMonthSymbols[m - 1]) \(p[0])"
     }
 
-    /// Dateless rule (no schema change): createPerson stores the first moment as today when the note names no date, so a person
-    /// with a display life stage whose first moment is on their lastContacted day (both "today" at creation), or who has no
-    /// moments, and whose story names no date, has no known meeting date. Sample people have older dated first moments, so they keep their dates.
-    /// Limit: once the person is contacted on a later day the dates differ and the date label shows; fix would need a schema flag.
+    /// createPerson stores the first moment as today when the note names no date, and sets `metDateUnknown` if there is a life stage.
+    /// Fallback for people saved before that flag was set: a display life stage, first moment on the lastContacted day (or no
+    /// moments) and no date in the story. Sample people have older dated first moments, so they keep their dates.
+    /// Limit (those older people only): once contacted on a later day the dates differ and the date label shows.
     static func label(for p: Person) -> String {
         let first = p.moments.first(where: \.firstMeeting)
-        let dateless = stageText[p.lifeStage ?? ""] != nil && (first == nil || first!.date == p.lastContacted)
+        let dateless = p.metDateUnknown || stageText[p.lifeStage ?? ""] != nil && (first == nil || first!.date == p.lastContacted)
             && Capture.parseMetDate(p.story, today: Date()) == nil
         return label(dateless ? nil : (first?.date ?? p.lastContacted), lifeStage: p.lifeStage)
     }

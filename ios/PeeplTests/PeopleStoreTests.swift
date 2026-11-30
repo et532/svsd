@@ -207,6 +207,7 @@ final class PeopleStoreTests: XCTestCase {
         XCTAssertEqual(p.lifeStage, "college")
         XCTAssertEqual(MetDate.label(for: p), "Met in college")
         // sample-style person: college life stage but a dated first moment keeps the date
+        p.metDateUnknown = false
         p.lastContacted = "2026-10-01"
         p.moments.first(where: \.firstMeeting)?.date = "2014-09-01"
         XCTAssertEqual(MetDate.label(for: p), "Met Sep 2014")

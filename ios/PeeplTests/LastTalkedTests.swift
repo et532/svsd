@@ -140,10 +140,27 @@ final class LastTalkedTests: XCTestCase {
         let p = create("Ran into Sam Rivera yesterday, we were in college together", ctx)
         XCTAssertEqual(p.lifeStage, "college")
         XCTAssertEqual(MetDate.label(for: p), MetDate.label(yesterday(), lifeStage: nil))
-        // saved before this rule: no date in the story, both days "today" at creation
+        // saved before the flag: no date in the story, both days "today" at creation
         let old = create("Met Pat Lowe in college", ctx)
+        old.metDateUnknown = false
         old.lastContacted = "2025-03-01"; old.moments[0].date = "2025-03-01"
         XCTAssertEqual(MetDate.label(for: old), "Met in college")
+    }
+
+    func testLifeStageLabelSurvivesALaterNoteUntilTheMeetingDateIsEdited() throws {
+        let ctx = ModelContext(try makeContainer())
+        XCTAssertFalse(create("Ran into Sam Rivera yesterday, we were in college together", ctx).metDateUnknown, "has a date")
+        XCTAssertFalse(create("Met Jo Park at a book club", ctx).metDateUnknown, "no life stage")
+        let p = create("Met Pat Lowe in college", ctx)
+        XCTAssertTrue(p.metDateUnknown)
+        let first = try XCTUnwrap(p.moments.first(where: \.firstMeeting))
+        first.date = "2025-03-01"; p.lastContacted = "2025-03-01" // created on an earlier day
+        PeopleStore.addNote(Draft(), note: "Coffee", to: p, in: ctx)
+        XCTAssertEqual(p.lastContacted, Capture.today())
+        XCTAssertEqual(MetDate.label(for: p), "Met in college")
+        PeopleStore.editMoment(first, of: p, title: "t", note: "", date: "2014-09-01", in: ctx)
+        XCTAssertFalse(p.metDateUnknown)
+        XCTAssertEqual(MetDate.label(for: p), "Met Sep 2014")
     }
 
     func testTodosAreFollowUpsAndGoalsOnly() {

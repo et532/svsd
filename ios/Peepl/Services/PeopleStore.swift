@@ -54,6 +54,7 @@ enum PeopleStore {
             lastContacted: metDate.map { contactDay($0, today: today) } ?? today,
             knows: [], mutualNotes: [:], closeness: 1)
         person.updatedAt = Date()
+        person.metDateUnknown = person.lifeStage != nil && metDate == nil // the first moment's "today" is not when you met
         context.insert(person)
         for text in Capture.todosOf(draft) { person.addTodo(id: Capture.uid(), text: text) }
         person.moments.append(Moment(
