@@ -482,3 +482,50 @@ Spec: `ONBOARDING.md` (v5, 2026-11-22). iOS only, no account, skippable. 8 steps
 - Open for Vince: import from iOS Contacts (not in scope); `lifeStage` display is limited to 4 values (college, high school, grad school, childhood); voice caveat in privacy copy.
 
 - 2026-11-22 (lead): O3 open items: the `lifeStage` vs date rule is a heuristic (life stage shows only while the first moment date equals `lastContacted`; a schema flag would be the proper fix); the delete-person crash fix is a delay patch (see DECISIONS.md); steps 5 and 6 demos are built from look-alike views, not the live `Composer` / `NameNote` / Canvas mindmap.
+
+# 14. Bring in your existing network (planned 2026-11-27, not built)
+
+**Goal:** a new user has 10 people in Peepl in under 3 minutes (our target). One circle at a time, never the whole address book.
+
+## 14.1 Flow
+
+1. **Entry:** `EmptyPeople` (main button "Bring in your people"; "Add someone" stays) and Settings. Onboarding is unchanged.
+2. **Circle:** "Where do you know them from?" Chips (club, roommates, family, work) or type your own. Asked once, applied to everyone in the batch.
+3. **Names:** **Pick from Contacts** (`CNContactPickerViewController`, multi-select: no permission prompt, no `NSContactsUsageDescription`, the app only receives the tapped contacts) or **type / say the names**.
+4. **Review:** one row per person. A name you already have (`PeopleStore.matches`) is marked and unticked. Remove or rename rows, then "Add 9 people".
+5. **Payoff:** the mindmap, grouped by Met at, new people plopping in.
+6. **Later:** Connections offers one "Tell me about Sam" card for someone with no story and no moments; it opens their profile.
+
+## 14.2 Data rules (no schema change)
+
+`PeopleStore.importPeople(_:circle:in:)`, not `createPerson` (which dates a first meeting today):
+
+- From a contact: name, job and company, home or work city, birthday (a `KeyDate` "Birthday"). No phone, email, photo or notes.
+- `met.context` = the circle; empty story; no moment, to-do or tag; `metDateUnknown = true`; `closeness = nil`.
+- `lastContacted = ""`: nobody is nudged until a moment or "Talked today".
+- No automatic mutual links (15 people would make 105).
+- Contacts without a name are skipped. Two picked contacts with the same name are both added.
+
+## 14.3 Fix first
+
+| # | What | Where |
+|---|---|---|
+| F1 | A blank `lastContacted` reads as 1970: "56y ago", and first in "who haven't I talked to". Show "Not yet" and leave them out of overdue and recency ranking. Check every reader. | `Logic/Ask.swift` (`timeSince`, `overdue`, sorts), `Logic/Search.swift` (`days`), `AddView` "Last updated", `Capture.label(for:)`, `MindmapMath.auraDepth` |
+| F2 | Every person you add gets `met.city = "New York"`, and the mindmap's Met at groups use `met.city`. Group by `met.context ?? met.city`, and stop inventing New York for new people. Replaces the 2026-11-27 "accepted limit". Check how the sample people group afterwards. | `PeopleStore.createPerson`, `MindmapView` group keys |
+
+## 14.4 Tasks
+
+| # | Task | Size | Needs |
+|---|---|---|---|
+| I1 | F1 and F2, with tests | S | |
+| I2 | `importPeople` and the contact-to-fields mapping, with tests (blank fields, duplicates, no nudge, backup round trip) | S | I1 |
+| I3 | open-design mockups of the circle and review screens; you approve | S | |
+| I4 | Circle, picker and review screens; both entry points; UI test through typed names | M | I2, I3 |
+| I5 | Typed / spoken names: split on commas and "and", fixed by hand in review (dictation may drop commas) | S | I4 |
+| I6 | "Tell me about Sam" card | S | I4 |
+| I7 | Privacy page and App Store answers mention picked contacts (job and city reach OpenAI if its switch is on) | S | I4 |
+| I8 | On a real iPhone: pick 10 contacts, time it | S | I4 |
+
+**First release:** I1 to I4, I7, I8. **Not planned:** full address book sync, LinkedIn, calendar import, re-syncing a contact later.
+
+**Open:** a "Tell me about Sam" note saves as a moment today, which starts the nudge clock; confirm that is fine before I6.

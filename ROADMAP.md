@@ -74,6 +74,42 @@ Written 2026-11-26 from `PLAN.md`, `DECISIONS.md`, `ONBOARDING.md` and checks of
 | 5.6 | TestFlight with friends, fix what they find, watch crash reports. | You + Claude | L |
 | 5.7 | Submit for App Review. | You | S |
 
+## 6. Monetization and marketing (proposed 2026-11-27)
+
+Don't charge until people keep using it. **Gate:** at least 25% of testers still adding people or moments in week 4 (our own threshold, not a benchmark; ask them, the app has no tracking). Miss it and fix capture and nudges before building a paywall.
+
+**Tiers to test**
+
+| Free | Peepl Plus |
+|---|---|
+| Unlimited people, typed and voice capture | AI search and "why they match" |
+| Profiles, basic search, mindmap | AI message drafts |
+| Nudges, backup and restore | OpenAI help, with a fair-use limit |
+
+- **Prices:** $2.99 a month, $19.99 a year, or $39.99 lifetime (on-device features only). Competitors are about $10 to $12 a month (third-party pages, not checked with the vendors: [Dex vs Mesh](https://happenstance.ai/compare/dex-vs-mesh)).
+- **Never lock people's data:** no charge for backup, no contact cap.
+- **OpenAI cost:** search sends the whole list, roughly 5 cents a search at 500 people (estimate, not measured; 4.5 measures it). Cap it and keep it out of lifetime.
+
+**Marketing**
+
+- **Pitch:** "Remember everyone you meet. Say it in 10 seconds, find them later. It stays on your phone." Where there is room, add that OpenAI help is optional and voice can leave the phone on some devices.
+- **Audience first:** Vanderbilt students in clubs, founders, people recruiting; reach them right after events.
+- **Content:** the "150" hook and launch film, screen demos ("Who did I meet that climbs?"), forgetting-a-name moments, logging someone in person (ask first).
+- **No paid ads** until people stay and pay.
+
+| # | Task | Who | Size |
+|---|---|---|---|
+| 6.1 | December: TestFlight with 20 to 30 friends (needs the Developer Program, section 3). | You | M |
+| 6.2 | January: club fairs, networking events, founder groups; reach 100 testers. | You | L |
+| 6.3 | January to February: 3 short videos a week until one hook works. | You + Claude | L |
+| 6.4 | After the gate: in-app purchases and paywall (not built). | Claude + You | L |
+| 6.5 | Before charging: move off Vercel's Hobby plan (no commercial use). | You | S |
+| 6.6 | App Store and Product Hunt launch with the paid tier. | You | M |
+
+## 7. Bring in your existing network (planned 2026-11-27)
+
+New users start with one circle, 10 to 15 people, picked from Contacts or listed by name. Tasks I1 to I8 are in `PLAN.md` section 14; do it before the January campus push (6.2).
+
 ## Cleanup (any time)
 
 - `PLAN.md` status is dated 2026-11-16 and still mentions Liquid Glass. `CLAUDE.md` says the web story limit is not redeployed (it was, 2026-11-25).
@@ -81,4 +117,4 @@ Written 2026-11-26 from `PLAN.md`, `DECISIONS.md`, `ONBOARDING.md` and checks of
 
 ## Not planned (decided)
 
-Android, cross-device sync or any cloud copy of people, iOS Contacts import, push notifications.
+Android, cross-device sync or any cloud copy of people, full iOS Contacts sync (a pick-your-people import is planned, section 7), push notifications.

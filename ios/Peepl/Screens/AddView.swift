@@ -230,7 +230,7 @@ struct AddView: View {
         let notes = mutualOf == nil ? Capture.splitPeople(text) : []
         if notes.count > 1 {
             Task {
-                let (made, merged) = await AddMany.create(notes, people: people, in: context, aiFor: { AIClient.enabled ? await AIClient.parse($0) : await LocalAI.parseNote($0) })
+                let (made, merged) = await AddMany.create(notes, people: people, in: context, aiFor: { await LocalAI.readNote($0) })
                 let fresh = made.filter { !merged.contains($0.id) }
                 session.saved += fresh.count; nav.justAdded += fresh.map(\.id)
                 phase = .doneMany(made, merged: merged); endCover()
@@ -238,7 +238,7 @@ struct AddView: View {
             return
         }
         Task {
-            let ai = AIClient.enabled ? await AIClient.parse(text) : await LocalAI.parseNote(text)
+            let ai = await LocalAI.readNote(text)
             let d = Capture.parsePerson(text, people: people).merged(with: ai)
             let same = PeopleStore.matches(name: d.name, in: context)
             if same.isEmpty { await finishNew(d, text) } else { phase = .existing(same, d) }
