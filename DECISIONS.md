@@ -107,3 +107,7 @@ Newest at the bottom. Anyone (human or agent) may edit this file. One line each:
 - 2026-11-30 (Vince): **To-dos from a note:** follow-ups stay; a goal becomes "Ask about their plan to X" (deduped against the follow-up first); interests are tags only, never to-dos; no invented activities.
 - 2026-11-30 (Vince): **A profile keeps its scroll position** (and banner collapse) when you return to it, after opening a mutual or after "View connections" and the back-to-name pill. A newly opened screen opens as normal.
 - 2026-11-30 (Vince): **Existing saved data is not rewritten** by these changes (no migration).
+- 2026-11-30 (orchestrator): The manual "talked today" mark is stored in UserDefaults (`peepl.talkedMarks`), no schema change. It is **not in backups**: after a restore, editing or deleting the moment on that day can move last talked back.
+- 2026-11-30 (orchestrator): A "Met in ..." label never hides a known date; editing a moment never rewrites an untouched partial date; an old meeting date may make a new person due at once (accepted); moving a moment later clears the snooze only if last talked moved.
+- 2026-11-30 (orchestrator): "Last talked" never shows an invented day: from a partial moment date it reads "2023" / "Dec 2023".
+- 2026-11-30 (orchestrator): The Met tile sheet shows blank for "Somewhere", and saving blank stores "Somewhere".

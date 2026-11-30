@@ -15,6 +15,7 @@ Do not touch: `PeopleStore.swift`, `Capture.swift` (task p1-data is editing them
 1. "+ tag", the tag suggestions and the inline tag field are drawn the same height as existing tags (`ProfileChip` with `button: false`), each keeping a 44 pt tap area (`View.hitArea`, Theme.swift). Do NOT shrink the "Talked today" / "Snooze 30 days" pills: they share `chipButton` via `pill()`.
 2. "Remind me" (`remindRow`): after opening and closing the menu the card shadow is clipped to a box until it settles. Likely cause (unverified): `.glass(16)` is inside the `Menu` label. Move it outside and verify with a simulator screen recording (`xcrun simctl io <SIM> recordVideo`), before and after. If that is not the cause, report what you saw.
 3. Each Where tile (From, Met, Lives now) is a button (accessibility ids `Where-From`, `Where-Met`, `Where-Lives`) opening a small sheet (`PlaceEditView`) with one text field, Cancel and Save. Prefill the current value ("Unknown" shows blank). Save with `PeopleStore.edit(p, edits, in:)` where `edits = PeopleStore.Edits(p)` with only that field changed. Follow the look of `MomentEditView`.
+   Met only: "Somewhere" (the placeholder for an unknown meeting place) also shows blank, and saving blank stores "Somewhere". Do this in the UI files only.
 
 Test: one UI test in `PlaceEditUITests.swift`: edit From and Save shows the new value; Cancel changes nothing. Launch it the way `EditPersonUITests` does.
 UI tests (only your own class): same command with `-scheme PeeplUI -only-testing:PeeplUITests/PlaceEditUITests`.
