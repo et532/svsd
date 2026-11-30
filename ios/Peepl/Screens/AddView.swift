@@ -189,12 +189,14 @@ struct AddView: View {
     }
 
     private func candidateRow(_ p: Person, action: String? = nil) -> some View {
-        HStack(spacing: 12) {
+        let last = LastTalked.shown(p.lastContacted, moments: p.moments.map(\.date), mark: PeopleStore.talkedMarks()[p.id])
+        let talked = "Last talked \(LastTalked.monthYear(last))"
+        return HStack(spacing: 12) {
             Avatar(id: p.id, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(p.name).font(Theme.font(16, .medium)).foregroundStyle(Theme.ink)
-                Text(p.subtitle.isEmpty ? "Last updated \(monthYear(p.lastContacted))" : p.subtitle).font(Theme.font(13)).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                if !p.subtitle.isEmpty { Text("Last updated \(monthYear(p.lastContacted))").font(Theme.font(12)).foregroundStyle(Theme.inkMuted) }
+                Text(p.subtitle.isEmpty ? talked : p.subtitle).font(Theme.font(13)).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                if !p.subtitle.isEmpty { Text(talked).font(Theme.font(12)).foregroundStyle(Theme.inkMuted) }
                 if let action { Text(action).font(Theme.font(13, .medium)).foregroundStyle(Theme.ink) }
             }
             Spacer()
@@ -252,13 +254,6 @@ struct AddView: View {
         nav.say("Added to \(p.firstName)'s profile")
         nav.replaceTop(.profile(p.id))
     }
-}
-
-/// "2026-10-22" -> "Oct 2026"
-private func monthYear(_ iso: String) -> String {
-    let p = iso.split(separator: "-")
-    guard p.count >= 2, let m = Int(p[1]), (1...12).contains(m) else { return iso }
-    return "\(Calendar.current.shortMonthSymbols[m - 1]) \(p[0])"
 }
 
 /// Entrance for one item of a stagger; shows at once under Reduce Motion.

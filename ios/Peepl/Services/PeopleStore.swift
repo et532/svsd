@@ -250,16 +250,17 @@ enum PeopleStore {
         }
     }
 
-    /// Saves an edit. The id never changes; a Place is rebuilt (new coordinates) only when its city text changed.
+    /// Saves an edit, writing only the fields that differ from `Edits(p)` (an untouched "Unknown" job or untrimmed story stays).
+    /// The id never changes; a Place is rebuilt (new coordinates) only when its city text changed.
     static func edit(_ p: Person, _ e: Edits, in context: ModelContext) {
         let t = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines) }
         let old = Edits(p)
-        if !t(e.name).isEmpty { p.name = t(e.name) }
-        p.profession = t(e.job)
-        if t(e.from) != old.from { p.from = Capture.place(t(e.from), fallback: "Unknown") }
-        if t(e.lives) != old.lives { p.livesNow = Capture.place(t(e.lives), fallback: "Unknown") }
-        if t(e.met) != old.met { p.met.context = t(e.met).isEmpty ? nil : t(e.met) }
-        p.story = t(e.story)
+        if e.name != old.name, !t(e.name).isEmpty { p.name = t(e.name) }
+        if e.job != old.job { p.profession = t(e.job) }
+        if e.from != old.from, t(e.from) != old.from { p.from = Capture.place(t(e.from), fallback: "Unknown") }
+        if e.lives != old.lives, t(e.lives) != old.lives { p.livesNow = Capture.place(t(e.lives), fallback: "Unknown") }
+        if e.met != old.met, t(e.met) != old.met { p.met.context = t(e.met).isEmpty ? nil : t(e.met) }
+        if e.story != old.story { p.story = t(e.story) }
         if e.closeness != old.closeness { p.closeness = e.closeness }
         p.updatedAt = Date()
         try? context.save()

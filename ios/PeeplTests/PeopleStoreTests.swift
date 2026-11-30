@@ -240,6 +240,20 @@ final class PeopleStoreTests: XCTestCase {
         XCTAssertNotNil(b.updatedAt)
     }
 
+    func testEditWritesOnlyTheChangedFields() throws {
+        let ctx = ModelContext(try makeContainer())
+        let p = make(ctx)
+        p.name = " Sam Rivera "; p.profession = "Unknown"; p.story = "A story.\n"; p.from = Place(city: "Austin ", lat: 1, lng: 2)
+        var e = PeopleStore.Edits(p)
+        e.lives = "London"; PeopleStore.edit(p, e, in: ctx)
+        XCTAssertEqual(p.livesNow.city, "London")
+        XCTAssertEqual([p.name, p.profession, p.story, p.from.city], [" Sam Rivera ", "Unknown", "A story.\n", "Austin "])
+        XCTAssertEqual(p.from.lat, 1)
+        e = PeopleStore.Edits(p)
+        e.name = " Sam Rivers "; e.job = " Artist "; e.story = " New story "; PeopleStore.edit(p, e, in: ctx)
+        XCTAssertEqual([p.name, p.profession, p.story], ["Sam Rivers", "Artist", "New story"], "a changed field is still trimmed")
+    }
+
     func testEditPersistsAndKeepsUnchangedPlaces() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("peepl-\(UUID().uuidString).store")
         var ctx = ModelContext(try makeContainer(at: url))
