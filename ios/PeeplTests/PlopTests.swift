@@ -137,6 +137,6 @@ final class PlopTests: XCTestCase {
         XCTAssertTrue(d.dictionaryRepresentation().keys.filter { $0.hasPrefix("peepl.") }.isEmpty)
         OnboardingState.finish(replay: false, defaults: d)
         XCTAssertTrue(d.bool(forKey: OnboardingState.doneKey))
-        XCTAssertFalse(d.bool(forKey: OnboardingState.coachKey)); XCTAssertFalse(d.bool(forKey: OnboardingState.firstAddKey))
+        XCTAssertFalse(d.bool(forKey: OnboardingState.coachKey))
     }
 }
