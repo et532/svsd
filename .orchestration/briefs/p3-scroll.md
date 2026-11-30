@@ -1,6 +1,6 @@
 # Task p3-scroll: Last talked line; profile keeps its scroll position
 Owner: lead   Builder: sonnet
-Base: features-v2 at <SHA: filled in after p1 and p2 are merged>. Start with: git checkout -b task/p3-scroll <SHA: filled in after p1 and p2 are merged>
+Base: features-v2 at a73151f. Start with: git checkout -b task/p3-scroll a73151f
 Setup: in your worktree's `ios/`, run `xcodegen generate` first.
 Unit tests (from `ios/`):
 `xcodebuild -project Peepl.xcodeproj -scheme Peepl -destination 'id=CC980021-0D81-4881-951E-493D55B6DA19' -derivedDataPath build -test-timeouts-enabled YES -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 180 test`
