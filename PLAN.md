@@ -13,6 +13,8 @@ Platform: **iOS 26+, iPhone only, portrait**, Xcode 27.2, SwiftUI + SwiftData, n
 
 ## 2. Status (2026-11-16)
 
+**Profile fixes (2026-11-30): planned, not built.** `p1-data` (last-talked and to-do rules) and `p2-profile-ui` (tag height, Remind me shadow, editable Where tiles) in parallel, then `p3-scroll` (Last talked line, scroll kept on return). Briefs in `.orchestration/briefs/`; rules in `DECISIONS.md` 2026-11-30.
+
 Milestones M0 and M1 are done. M1 added the test target (24 tests), `Logic/` capture parsing, `Services/` AI client, tab shell, profile and Add + Composer. Open M1 items: the Add screen echoed the typed note twice in a manager screenshot (probably simulator text injection, unconfirmed); the "Which Jordan" picker and profile "Add a moment" were covered by tests only, not driven in the UI. Nothing is committed. Next: M2 / M3 / M4.
 
 Animation plan (`ios/ANIMATION_PLAN.md`): M1 Foundation done 2026-11-22 (`Motion.swift`, shared `Components/Shimmer.swift`; validator PASS, simulator-SDK build only). Next: apply `PressStyle` and the P0 items.
