@@ -26,7 +26,7 @@ final class ConnectionsEdgeUITests: XCTestCase {
         }
         // a row in plain sight still opens
         tap(window.midX, window.midY)
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "a visible row no longer opens")
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 5), "a visible row no longer opens") // "Back" is also Add / Find's X
     }
 
     /// The controls drawn over the list's faded ends still get their own taps, not the row underneath.
@@ -39,9 +39,10 @@ final class ConnectionsEdgeUITests: XCTestCase {
         sleep(2)
         app.swipeUp(); sleep(2) // rows now lie under both ends
         let profile = app.buttons["More"], close = app.buttons["Close"]
-        for name in ["Add person", "Ask me about people"] {
+        // each by its own heading: the close button is the same on both
+        for (name, heading) in [("Add person", "Tell me about a new person or moment"), ("Ask me about people", "Search for someone by…")] {
             app.buttons[name].tap()
-            XCTAssertTrue(close.waitForExistence(timeout: 5), "\(name) did not open its screen")
+            XCTAssertTrue(app.staticTexts[heading].waitForExistence(timeout: 5), "\(name) did not open its screen")
             XCTAssertFalse(profile.exists, "\(name) opened the row underneath")
             close.tap(); sleep(2)
         }
