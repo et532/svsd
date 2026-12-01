@@ -99,29 +99,21 @@ struct ConnectionsView: View {
                 .onChange(of: reachVisible) { nav.reachOutVisible = reachVisible }
                 .task { try? await Task.sleep(for: .seconds(1)); intro = false }
                 .padding(.horizontal, 16)
-                .padding(.top, 78)
-                .padding(.bottom, 100)
+                .padding(.top, 51) // 78 from the safe area
+                .padding(.bottom, 72) // 100 from the safe area
             }
-            .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
-            // As on the web: rows fade out by the middle of the top controls and of the ask bar, and are gone beyond (the mask
-            // is laid out in the safe area, so clear outside it). So receding under a profile (RootView) has no row edge to show.
+            // As on the web: rows fade out by the middle of the top controls and of the ask bar. The scroll view itself stops where
+            // nothing shows (27 / 28 in from the safe area), so hidden rows take no taps and receding under a profile (RootView)
+            // has no row edge to show. Don't cover the ends with an overlay instead: Add person then opened the row beneath it.
             .mask {
                 VStack(spacing: -1) { // overlapped, or the receded (scaled) mask shows a hairline where the pieces meet
-                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 50).padding(.top, 27) // ends above the title (78)
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 50) // ends above the title (78)
                     Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56).padding(.bottom, 28) // ends under the last row (100)
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56) // ends under the last row (100)
                 }
-                .ignoresSafeArea(.keyboard)
             }
-            // the mask hides rows but they would still take taps: swallow them where nothing shows (same 27 / 28 as above)
-            .overlay(alignment: .top) { shield(27, .top) }
-            .overlay(alignment: .bottom) { shield(28, .bottom).ignoresSafeArea(.keyboard) }
-    }
-
-    private func shield(_ height: CGFloat, _ edge: Edge.Set) -> some View {
-        Color.clear.frame(height: height)
-            .background { Color.clear.contentShape(.rect).onTapGesture {}.ignoresSafeArea(edges: edge) }
-            .accessibilityHidden(true)
+            .padding(.top, 27).padding(.bottom, 28)
+            .ignoresSafeArea(.keyboard)
     }
 }
 
