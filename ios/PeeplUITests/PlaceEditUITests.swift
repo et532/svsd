@@ -43,12 +43,12 @@ final class PlaceEditUITests: XCTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: 5))
         XCTAssertEqual(from.label, "From, Austin", "Cancel changes nothing")
 
-        // a blank meeting place is stored as the "Somewhere" placeholder, which the sheet shows as blank
+        // a blank meeting place is stored as the "Somewhere" placeholder: the tile says Unknown, the sheet shows it blank
         met.tap(); XCTAssertTrue(field.waitForExistence(timeout: 5))
         retype(field, "")
         app.buttons["PlaceEditSave"].tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 5))
-        XCTAssertEqual(met.label, "Met, Somewhere")
+        XCTAssertEqual(met.label, "Met, Unknown")
         met.tap(); XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertEqual(field.value as? String, field.placeholderValue, "Somewhere shows blank")
         app.buttons["PlaceEditCancel"].tap()

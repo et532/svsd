@@ -1,4 +1,5 @@
 import XCTest
+import SwiftData
 @testable import Peepl
 
 private struct P: Named { let id: String; let name: String
@@ -102,6 +103,34 @@ final class CaptureTests: XCTestCase {
         XCTAssertEqual(parse("Met Rae Okonjo at 1984 Cafe.").met, "1984 Cafe")
         var ai = Draft(); ai.met = "2026"
         XCTAssertEqual(parse("Met Rae Okonjo in 2026 at a book club").merged(with: ai).met, "book club")
+    }
+
+    func testMetIsThePlaceNotTheTimeAroundIt() {
+        let cases: [(String, String?)] = [
+            ("Met Kate Booth at 2023 when you were a freshman at Vanderbilt she plays on the percussion", "Vanderbilt"),
+            ("I met Kate at Vanderbilt when I was a freshman.", "Vanderbilt"),
+            ("I met Kate when I was a freshman at Vanderbilt.", "Vanderbilt"),
+            ("Met Kate in 2023, when I was a freshman at Vanderbilt.", "Vanderbilt"),
+            ("Met Kate my freshman year at Vanderbilt.", "Vanderbilt"),
+            ("Met Kate last summer in Boston.", "Boston"),
+            ("Met Kate at the climbing gym and she loves chess.", "climbing gym"),
+            ("Met Kate when I was a freshman.", nil),
+        ]
+        for (note, met) in cases { XCTAssertEqual(parse(note).met, met, note) }
+        var ai = Draft(); ai.met = "2023 when you were a freshman at Vanderbil…"
+        XCTAssertEqual(parse(cases[0].0).merged(with: ai).met, "Vanderbilt")
+    }
+
+    @MainActor func testSavedTimeClauseIsRepaired() throws {
+        let container = try ModelContainer(for: Person.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let old = "2023 when you were a freshman at Vanderbilt she plays on the percussion"
+        var draft = Draft(); draft.name = "Kate Booth"; draft.met = old
+        let p = PeopleStore.createPerson(draft, note: "Met at \(old)", in: context)
+        XCTAssertEqual(PeopleStore.repairMetPlaces(in: context), 1)
+        XCTAssertEqual(p.met.context, "Vanderbilt")
+        XCTAssertEqual(p.moments.first?.title, "Met at Vanderbilt")
+        XCTAssertEqual(PeopleStore.repairMetPlaces(in: context), 0)
     }
 
     func testAYearFromTheModelIsNotAPlace() {

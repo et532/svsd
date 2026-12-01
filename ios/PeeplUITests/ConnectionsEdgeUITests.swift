@@ -19,10 +19,11 @@ final class ConnectionsEdgeUITests: XCTestCase {
         for (x, y) in [(200, 56), (200, 66), (200, 75), (200, 85), (6, 80)] as [(CGFloat, CGFloat)] {
             tap(x, y); XCTAssertFalse(back.waitForExistence(timeout: 1.5), "top \(x),\(y) opened a profile")
         }
-        // clear of the ask bar's own touch slop (a few points around it counts as the bar)
-        let below = bar.maxY + 20
-        for (x, y) in [(200, below), (200, window.maxY - 10), (8, below), (window.maxX - 5, below)] {
-            tap(x, y); XCTAssertFalse(back.waitForExistence(timeout: 1.5), "bottom \(x),\(y) opened a profile")
+        // the strip under the ask bar is within its touch slop, so Find / Add may open there, but never a row's profile
+        let below = (bar.maxY + window.maxY) / 2
+        for (x, y) in [(200, below), (200, window.maxY - 4), (8, below), (window.maxX - 5, below)] {
+            tap(x, y); XCTAssertFalse(app.buttons["More"].waitForExistence(timeout: 1.5), "bottom \(x),\(y) opened a profile")
+            if back.exists { back.tap(); sleep(2) }
         }
         // a row in plain sight still opens
         tap(window.midX, window.midY)

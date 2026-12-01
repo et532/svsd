@@ -69,8 +69,7 @@ struct ConnectionsView: View {
                                 .accessibilityAddTraits(.isHeader)
                             ForEach(coming, id: \.date.id) { u in
                                 let p = u.date.person!
-                                Button { nav.push(.profile(p.id)) } label: { ComingRow(person: p, label: u.date.label, when: when(u.days)) }
-                                    .buttonStyle(PressStyle(scale: 0.98))
+                                ProfileLink(id: p.id) { ComingRow(person: p, label: u.date.label, when: when(u.days)) }
                                     .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
                                     .accessibilityLabel("\(p.name), \(u.date.label), \(when(u.days).lowercased())")
                                     .accessibilityIdentifier("ComingUp-\(u.date.label)")
@@ -100,19 +99,19 @@ struct ConnectionsView: View {
                 .task { try? await Task.sleep(for: .seconds(1)); intro = false }
                 .padding(.horizontal, 16)
                 .padding(.top, 51) // 78 from the safe area
-                .padding(.bottom, 72) // 100 from the safe area
+                .padding(.bottom, 75) // 93 from the safe area
             }
             // As on the web: rows fade out by the middle of the top controls and of the ask bar. The scroll view itself stops where
-            // nothing shows (27 / 28 in from the safe area), so hidden rows take no taps and receding under a profile (RootView)
+            // nothing shows (27 / 18 in from the safe area), so hidden rows take no taps and receding under a profile (RootView)
             // has no row edge to show. Don't cover the ends with an overlay instead: Add person then opened the row beneath it.
             .mask {
                 VStack(spacing: -1) { // overlapped, or the receded (scaled) mask shows a hairline where the pieces meet
                     LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 50) // ends above the title (78)
                     Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56) // ends under the last row (100)
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56) // ends under the last row (93)
                 }
             }
-            .padding(.top, 27).padding(.bottom, 28)
+            .padding(.top, 27).padding(.bottom, 18)
             .ignoresSafeArea(.keyboard)
     }
 }

@@ -20,7 +20,7 @@ struct Draft: Equatable {
         d.name = ai.name ?? name; d.does = ai.does ?? does; d.company = ai.company ?? company
         // a model can read "in 2026" as a place; a place with a digit in it is dropped
         func place(_ v: String?) -> String? { v?.contains(where: \.isNumber) == true ? nil : v }
-        d.from = place(ai.from) ?? from; d.lives = place(ai.lives) ?? lives; d.met = ai.met.flatMap(metPlace) ?? met
+        d.from = place(ai.from) ?? from; d.lives = place(ai.lives) ?? lives; d.met = ai.met.flatMap(Capture.metPlace) ?? met
         d.remember = ai.remember ?? remember; d.goal = ai.goal ?? goal; d.follow = ai.follow ?? follow
         d.what = ai.what ?? what; d.learned = ai.learned ?? learned; d.knows = ai.knows ?? knows
         d.knowsIds = ai.knowsIds.isEmpty ? knowsIds : ai.knowsIds
@@ -122,7 +122,12 @@ private let spaces = rx(#"\s+"#)
 
 // "2026 at a book club" -> "book club": the year is when you met, not where
 private let metWhen = rx(#"^(?:(?:early|late|mid)[\s-]+)?(?:(?:spring|summer|fall|autumn|winter|\#(monthAlt))(?:\s+of)?\s+)?(?:19|20)\d{2}(?:\s+(?:at|in|through|during|via)\s+(?:(?:an?|the)\s+)?|$)"#, .caseInsensitive)
-private func metPlace(_ s: String) -> String? { let m = sub(metWhen, s); return m.isEmpty ? nil : m }
+// "2023 when you were a freshman at Vanderbilt": opens with a time, so only a place named inside it counts
+private let metTime = rx(#"^(?:(?:(?:early|late|mid)[\s-]+)?(?:(?:spring|summer|fall|autumn|winter|\#(monthAlt))(?:\s+of)?\s+)?(?:19|20)\d{2}\s+(?:when|while|as|during|back)|(?:back\s+)?(?:when|while)|(?:(?:my|our|her|his|their|your)\s+)?(?:freshman|sophomore|junior|senior)\s+year|(?:\d+|an?|one|two|three|a few|a couple of)\s+(?:day|week|month|year)s?\s+ago|last\s+(?:year|week|month|spring|summer|fall|autumn|winter))\b"#, .caseInsensitive)
+private let metInnerAt = rx(#"\bat\s+(?:(?:an?|the)\s+)?(?!\d)([^.,]+)"#, .caseInsensitive)
+private let metInnerIn = rx(#"\b[Ii]n\s+(?:(?:an?|the)\s+)?(?!(?i:spring|summer|fall|autumn|winter|\#(monthAlt))\b)(\p{Lu}[^.,]*)"#)
+// what follows the place: another clause, or a second time
+private let metClause = rx(#"\s+(?:(?:back\s+)?when|while|because|since|(?:back\s+)?in\s+(?:19|20)\d{2}|last\s+(?:year|week|month|spring|summer|fall|autumn|winter)|(?:and\s+)?(?:(?:he|she|they|we)(?:'\p{L}+)?|(?:i|you)(?:'(?:m|ve|d|re)|\s+(?:was|were|am|are|met|had|have|got|went|used))))\b.*"#, .caseInsensitive)
 
 // Rough coordinates for the places capture knows about. Anything else lands in New York.
 private let places: [String: (Double, Double)] = [
@@ -135,6 +140,21 @@ private let places: [String: (Double, Double)] = [
 ]
 
 enum Capture {
+    /// The place in a "where you met" phrase, without the time around it; nil when it only says when.
+    static func metPlace(_ s: String) -> String? {
+        var m = sub(metWhen, s)
+        let timed = test(metTime, m)
+        if timed {
+            guard let inner = grp(first(metInnerAt, m), 1, m) ?? grp(first(metInnerIn, m), 1, m) else { return nil }
+            m = inner
+        }
+        m = trim(sub(metTail, sub(timeRx, sub(metClause, m))))
+        return m.isEmpty || timed && m.hasSuffix("…") ? nil : m // a model's cut-off place: let the regex's win
+    }
+
+    /// A saved "met at" that opens with a time: written before `metPlace` dropped those.
+    static func isTimedMet(_ s: String) -> Bool { test(metTime, sub(metWhen, s)) }
+
     static func parseCompany(_ text: String) -> String? { grp(first(companyRx, text), 1, text) }
 
     static func parseSchool(_ text: String) -> String? {
@@ -173,16 +193,13 @@ enum Capture {
             return m
         }
         func place(_ m: NSTextCheckingResult?, _ s: String) -> String? { grp(m, -1, s) }
-        let met = grp(first(metRx1, t), -1, t)
-            ?? grp(notCompany(first(metRx2, t)), 1, t)
-            ?? grp(first(metRx3, firstSentence), 1, firstSentence)
-            ?? grp(first(metRx4, t), 1, t)
-            ?? grp(first(metRx5, t), 1, t)
-        if var m = met {
-            m = trim(m)
-            m = sub(timeRx, m); m = sub(metTail, m); m = sub(metHead, m)
-            out.met = metPlace(m)
-        }
+        // the first candidate that names a place: "in 2023" is only a time, so the next one gets a turn
+        out.met = [grp(first(metRx1, t), -1, t),
+                   grp(notCompany(first(metRx2, t)), 1, t),
+                   grp(first(metRx3, firstSentence), 1, firstSentence),
+                   grp(first(metRx4, t), 1, t),
+                   grp(first(metRx5, t), 1, t)]
+            .lazy.compactMap { $0.flatMap { metPlace(sub(metHead, sub(metTail, sub(timeRx, trim($0))))) } }.first
         if let does = grp(first(doesRx, t), 0, t) {
             out.does = cut(trim(head(andRx, does)))
         } else if test(teachRx, t) {

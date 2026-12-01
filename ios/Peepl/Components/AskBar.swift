@@ -2,6 +2,9 @@ import SwiftUI
 
 // Bottom bar: "Ask me about people" glass pill (-> Find) and a round add-person button (-> Add).
 struct AskBar: View {
+    /// Bevel's proportions: 62 pt controls, the same gap to the sides and the bottom of the screen, so the round ends
+    /// sit concentric with the screen's corners. Narrower than the 16 pt cards behind. The host ignores the bottom safe area.
+    static let height: CGFloat = 62, inset: CGFloat = 21
     @Environment(Nav.self) private var nav
     @Environment(\.accessibilityReduceMotion) private var reduce
     // Add / Find cover the bar; fading it in with the layer's timing means it is already arriving as the reveal shrinks away.
@@ -38,11 +41,11 @@ struct AskBar: View {
             }
             bar
         }
-        .padding(.horizontal, 16)
+        .padding([.horizontal, .bottom], Self.inset)
         .background(alignment: .bottom) {
-            // fades over 170 pt, then 40 flat pt and 48 a side past the screen, so receding under a profile (RootView) never pulls its edge into view
-            LinearGradient(colors: [Theme.shade.opacity(0), Theme.shade.opacity(0.45)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 170.0 / 210))
-                .frame(height: 210).padding(.bottom, -40).padding(.horizontal, -48)
+            // fades over 170 pt, then 40 flat pt past the screen and 48 a side, so receding under a profile (RootView) never pulls its edge into view
+            LinearGradient(colors: [Theme.shade.opacity(0), Theme.shade.opacity(0.45)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 170.0 / 231))
+                .frame(height: 231).padding(.bottom, -40).padding(.horizontal, -48)
                 .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
         }
         .opacity(covered ? 0 : 1).offset(y: covered && !reduce ? 24 : 0).allowsHitTesting(!covered)
@@ -52,23 +55,23 @@ struct AskBar: View {
     }
 
     private var bar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             HStack(spacing: 0) {
                 Button { nav.focus = nil; nav.revealOrigin = UnitPoint(x: 0.4, y: 0.95); nav.push(.find()) } label: {
                     Text("Ask me about people").font(Theme.font(16)).foregroundStyle(Theme.inkMuted)
-                        .frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 56).padding(.leading, 20).contentShape(.rect)
+                        .frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: Self.height).padding(.leading, 22).contentShape(.rect)
                 }
                 .buttonStyle(PressStyle(scale: 0.98))
                 Button { nav.focus = nil; nav.revealOrigin = UnitPoint(x: 0.4, y: 0.95); nav.push(.find(voice: true)) } label: {
-                    Image(systemName: "mic").font(Theme.font(20)).foregroundStyle(Theme.ink).frame(width: 60, height: 56).contentShape(.rect)
+                    Image(systemName: "mic").font(Theme.font(20)).foregroundStyle(Theme.ink).frame(width: 60, height: Self.height).contentShape(.rect)
                 }
                 .buttonStyle(PressStyle(scale: 0.9))
                 .accessibilityLabel("Ask by voice")
             }
             .pastel(in: Capsule())
-            Button { nav.revealOrigin = UnitPoint(x: 0.92, y: 0.95); nav.push(.add(mutualOf: nil)) } label: {
+            Button { nav.revealOrigin = UnitPoint(x: 0.87, y: 0.94); nav.push(.add(mutualOf: nil)) } label: {
                 Image(systemName: "person.badge.plus").font(Theme.font(20)).foregroundStyle(Theme.ink)
-                    .frame(width: 56, height: 56)
+                    .frame(width: Self.height, height: Self.height)
                     .pastel(in: Circle())
             }
             .buttonStyle(PressStyle(scale: 0.92))

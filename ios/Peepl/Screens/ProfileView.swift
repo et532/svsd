@@ -87,15 +87,16 @@ struct ProfileView: View {
                         newMoment = m.id
                         nav.say(PeopleStore.savedToast(m))
                     }
-                }, people: everyone)
-                .padding(.horizontal, 16).padding(.bottom, 8)
+                }, people: everyone, docked: true)
+                .padding([.horizontal, .bottom], AskBar.inset)
                 .background(alignment: .bottom) {
                     // a soft darkening behind the input, so it reads as something to tap
                     LinearGradient(colors: [Theme.shade.opacity(0), Theme.shade.opacity(0.45)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 170).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+                        .frame(height: 190).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
                 }
             }
         }
+        .ignoresSafeArea(.container, edges: .bottom) // the composer's gap is measured from the screen edge; the keyboard still lifts it
         .onAppear {
             if let y = nav.takeScroll(person.id) { position.scrollTo(y: y) } // back from "View connections"
             if let f = nav.fresh, person.moments.contains(where: { $0.id == f }) { openMoment = f; nav.fresh = nil }
@@ -421,7 +422,7 @@ struct ProfileView: View {
             header("Where")
             HStack(spacing: 8) {
                 tile(.from, person.from.city)
-                tile(.met, person.met.context ?? person.met.city)
+                tile(.met, person.met.context == "Somewhere" ? "Unknown" : person.met.context ?? person.met.city)
                 tile(.lives, person.livesNow.city)
             }
         }
