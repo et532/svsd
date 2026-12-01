@@ -121,12 +121,22 @@ enum Speech {
     var fixed: [(heard: String, meant: String)] = []
     @ObservationIgnored let recognizer: SpeechRecognizer
     @ObservationIgnored private var job: Task<Void, Never>?
+    @ObservationIgnored private var grace: Task<Void, Never>?
+    @ObservationIgnored private var runs = 0 // bumped by reset, so a start still waiting for permission gives up
+    @ObservationIgnored private let finalWait: Duration
 
-    init(recognizer: SpeechRecognizer = Speech.make()) { self.recognizer = recognizer }
+    // shortcut: a fixed wait for the last words; lengthen it if a slow (server) recognizer still loses them
+    init(recognizer: SpeechRecognizer = Speech.make(), finalWait: Duration = .seconds(2)) {
+        self.recognizer = recognizer
+        self.finalWait = finalWait
+    }
 
     func start(names: [String]) async {
         message = nil
-        guard await recognizer.authorize() else {
+        let run = runs
+        let allowed = await recognizer.authorize()
+        guard run == runs else { return }
+        guard allowed else {
             message = "Microphone or speech access is off. Allow it in Settings, or type."
             state = .idle
             return
@@ -135,9 +145,11 @@ enum Speech {
         do { stream = try recognizer.start(contextualStrings: Array(names.prefix(60))) }
         catch { fail(); return }
         state = .recording
+        grace?.cancel(); grace = nil
         let task = Task { [weak self] in
             do {
-                for try await words in stream { let r = NameFixes.applyFixes(words); self?.text = r.text; self?.fixed = r.fixed }
+                // an empty last result must not wipe the words already shown
+                for try await words in stream where !words.isEmpty { let r = NameFixes.applyFixes(words); self?.text = r.text; self?.fixed = r.fixed }
                 self?.finish()
             } catch { self?.fail() }
         }
@@ -152,18 +164,27 @@ enum Speech {
 
     private func finish() {
         guard state == .recording else { return }
+        grace?.cancel(); grace = nil
         state = .review
     }
 
     func stop() {
-        guard state == .recording else { return }
+        guard state == .recording, grace == nil else { return }
         recognizer.stop()
-        job?.cancel()
-        finish()
+        // the last words arrive after the audio ends: the stream finishes the session, this is only the fallback
+        grace = Task { [weak self, finalWait] in
+            try? await Task.sleep(for: finalWait)
+            guard !Task.isCancelled else { return }
+            self?.job?.cancel()
+            self?.finish()
+        }
     }
 
     func reset() {
-        recognizer.stop(); job?.cancel()
+        runs += 1
+        if state == .recording { recognizer.stop() } // only then: stop() also lets go of the shared audio session
+        grace?.cancel(); grace = nil
+        job?.cancel()
         state = .idle; text = ""; fixed = []; message = nil
     }
 }
