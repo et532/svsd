@@ -103,7 +103,16 @@ struct ConnectionsView: View {
                 .padding(.bottom, 100)
             }
             .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
-            .scrollClipDisabled() // receded under a profile (RootView), rows run on to the screen edges instead of being cut short of them
+            // As on the web: rows fade out by the middle of the top controls and of the ask bar, and are gone beyond (the mask
+            // is laid out in the safe area, so clear outside it). So receding under a profile (RootView) has no row edge to show.
+            .mask {
+                VStack(spacing: -1) { // overlapped, or the receded (scaled) mask shows a hairline where the pieces meet
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 50).padding(.top, 27) // ends above the title (78)
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56).padding(.bottom, 28) // ends under the last row (100)
+                }
+                .ignoresSafeArea(.keyboard)
+            }
     }
 }
 
