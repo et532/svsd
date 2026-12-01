@@ -128,6 +128,7 @@ struct Composer: View {
         }
         .padding(Self.inset)
         .frame(minHeight: tall ? 84 : nil, alignment: .bottom)
+        .clipShape(RoundedRectangle(cornerRadius: Self.radius)) // words appear at their final spot while the box is still growing
         .pastel(in: RoundedRectangle(cornerRadius: Self.radius), tint: Theme.lavender)
         .overlay { // focus: a faint border
             RoundedRectangle(cornerRadius: Self.radius).stroke(Theme.ink.opacity(focused ? 0.18 : 0), lineWidth: 1).allowsHitTesting(false)
