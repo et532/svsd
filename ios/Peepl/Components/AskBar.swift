@@ -40,8 +40,10 @@ struct AskBar: View {
         }
         .padding(.horizontal, 16)
         .background(alignment: .bottom) {
-            LinearGradient(colors: [Theme.shade.opacity(0), Theme.shade.opacity(0.45)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 170).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+            // fades over 170 pt, then 40 flat pt and 48 a side past the screen, so receding under a profile (RootView) never pulls its edge into view
+            LinearGradient(colors: [Theme.shade.opacity(0), Theme.shade.opacity(0.45)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 170.0 / 210))
+                .frame(height: 210).padding(.bottom, -40).padding(.horizontal, -48)
+                .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
         }
         .opacity(covered ? 0 : 1).offset(y: covered && !reduce ? 24 : 0).allowsHitTesting(!covered)
         .animation(Motion.animation(Motion.layer, reduce: reduce), value: covered)

@@ -103,6 +103,25 @@ struct ConnectionsView: View {
                 .padding(.bottom, 100)
             }
             .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+            // As on the web: rows fade out by the middle of the top controls and of the ask bar, and are gone beyond (the mask
+            // is laid out in the safe area, so clear outside it). So receding under a profile (RootView) has no row edge to show.
+            .mask {
+                VStack(spacing: -1) { // overlapped, or the receded (scaled) mask shows a hairline where the pieces meet
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 50).padding(.top, 27) // ends above the title (78)
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56).padding(.bottom, 28) // ends under the last row (100)
+                }
+                .ignoresSafeArea(.keyboard)
+            }
+            // the mask hides rows but they would still take taps: swallow them where nothing shows (same 27 / 28 as above)
+            .overlay(alignment: .top) { shield(27, .top) }
+            .overlay(alignment: .bottom) { shield(28, .bottom).ignoresSafeArea(.keyboard) }
+    }
+
+    private func shield(_ height: CGFloat, _ edge: Edge.Set) -> some View {
+        Color.clear.frame(height: height)
+            .background { Color.clear.contentShape(.rect).onTapGesture {}.ignoresSafeArea(edges: edge) }
+            .accessibilityHidden(true)
     }
 }
 
