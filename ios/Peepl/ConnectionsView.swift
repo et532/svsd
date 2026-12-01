@@ -103,6 +103,7 @@ struct ConnectionsView: View {
                 .padding(.bottom, 100)
             }
             .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+            .scrollClipDisabled() // receded under a profile (RootView), rows run on to the screen edges instead of being cut short of them
     }
 }
 
