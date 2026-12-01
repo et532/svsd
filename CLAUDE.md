@@ -153,6 +153,8 @@ User's call: rewrite as a native **SwiftUI, iOS 26+** app in `ios/` (the web app
 
 - **Profile fixes (2026-11-30, `features-v2`, merged at `e679a9a`):** *Data:* "last talked" is the newest moment or the last manual mark (`peepl.talkedMarks` in UserDefaults, not in backups); a new person counts from the meeting date in the note (month / year precision count from the period's end, never later than today); a note added to someone moves it forward. Follow-ups stay to-dos, a goal reads "Ask about their plan to X", interests are tags only. *Profile UI:* tag controls match tag height; the Remind me shadow is fixed; the Where tiles open a one-field sheet (`Screens/PlaceEditView.swift`); `PeopleStore.edit` writes only changed fields. *Last talked:* a "Last talked: ..." line with **Mark talked today** (renamed from Talked today; hidden only when the line reads "Today"), never an invented day for a month or year date; the Add result card says "Last talked"; "View connections" then the back-to-name pill returns to the same scroll position. Not checked on a physical device. Run `xcodegen generate` in `ios/` after pulling (new Swift file).
 
+- **Voice fixes (2026-11-30):** closing a screen stops the mic (`Composer.onDisappear` -> `VoiceSession.reset`, which also cancels a start still waiting for permission); **Stop** waits for Apple's last words, with a 2 s fallback (`finalWait`). Tested with scripted / fake recognizers only, not a real microphone. A screen that is only covered (a profile opened on top while recording) keeps listening.
+
 ## Orchestration
 
 For multi-part work, orchestration is used via ~/.claude/ORCHESTRATION.md (lead, builder, validator agents; briefs in .orchestration/).

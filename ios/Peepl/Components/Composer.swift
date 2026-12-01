@@ -139,6 +139,7 @@ struct Composer: View {
         .sensoryFeedback(.impact(weight: .light), trigger: sends)
         .sensoryFeedback(.warning, trigger: voice.message) { _, new in new != nil }
         .onAppear { if startVoice { listen() } else if autofocus { focused = true } }
+        .onDisappear { voice.reset() } // a closed screen must not keep the mic on
         .onChange(of: voice.state) { _, s in
             if s == .review { text = voice.text; plain = people == nil }
         }

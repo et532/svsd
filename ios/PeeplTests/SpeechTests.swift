@@ -10,6 +10,27 @@ private final class ThrowingRecognizer: SpeechRecognizer {
     func stop() {}
 }
 
+/// Hears "hello", then like Apple sends `onStop` only after the audio ends (nil: never answers).
+private final class LateRecognizer: SpeechRecognizer {
+    var level: Float = 0
+    private(set) var started = false, stopped = false
+    private let onStop: [String]?
+    private let authorizeDelay: Duration
+    private var cont: AsyncThrowingStream<String, Error>.Continuation?
+    init(onStop: [String]?, authorizeDelay: Duration = .zero) { self.onStop = onStop; self.authorizeDelay = authorizeDelay }
+    func authorize() async -> Bool { try? await Task.sleep(for: authorizeDelay); return true }
+    func start(contextualStrings: [String]) throws -> AsyncThrowingStream<String, Error> {
+        started = true
+        return AsyncThrowingStream { cont = $0; $0.yield("hello") }
+    }
+    func stop() {
+        stopped = true
+        guard let words = onStop, let c = cont else { return }
+        cont = nil
+        Task { try? await Task.sleep(for: .milliseconds(30)); words.forEach { c.yield($0) }; c.finish() }
+    }
+}
+
 @MainActor
 final class SpeechTests: XCTestCase {
     override func setUp() {
@@ -62,6 +83,54 @@ final class SpeechTests: XCTestCase {
         XCTAssertEqual(s.state, .review)
         XCTAssertFalse(s.text.isEmpty)
         XCTAssertLessThan(s.text.split(separator: " ").count, 8)
+    }
+
+    private func stopAfterFirstWords(_ r: LateRecognizer, finalWait: Duration = .seconds(5)) async -> VoiceSession {
+        let s = VoiceSession(recognizer: r, finalWait: finalWait)
+        let run = Task { await s.start(names: []) }
+        try? await Task.sleep(for: .milliseconds(50))
+        s.stop()
+        await run.value
+        return s
+    }
+
+    func testStopKeepsLastWords() async {
+        let s = await stopAfterFirstWords(LateRecognizer(onStop: ["hello world"]))
+        XCTAssertEqual(s.state, .review)
+        XCTAssertEqual(s.text, "hello world")
+    }
+
+    func testEmptyFinalResultKeepsWords() async {
+        let s = await stopAfterFirstWords(LateRecognizer(onStop: [""]))
+        XCTAssertEqual(s.text, "hello")
+    }
+
+    func testStopGivesUpWithoutFinalResult() async {
+        let s = await stopAfterFirstWords(LateRecognizer(onStop: nil), finalWait: .milliseconds(100))
+        XCTAssertEqual(s.state, .review)
+        XCTAssertEqual(s.text, "hello")
+    }
+
+    func testResetWhileRecordingStopsMic() async {
+        let r = LateRecognizer(onStop: nil)
+        let s = VoiceSession(recognizer: r)
+        let run = Task { await s.start(names: []) }
+        try? await Task.sleep(for: .milliseconds(50))
+        s.reset()
+        await run.value
+        XCTAssertTrue(r.stopped)
+        XCTAssertEqual(s.state, .idle)
+    }
+
+    func testResetDuringPermissionNeverStartsMic() async {
+        let r = LateRecognizer(onStop: nil, authorizeDelay: .milliseconds(80))
+        let s = VoiceSession(recognizer: r)
+        let run = Task { await s.start(names: []) }
+        try? await Task.sleep(for: .milliseconds(20))
+        s.reset()
+        await run.value
+        XCTAssertFalse(r.started)
+        XCTAssertEqual(s.state, .idle)
     }
 
     func testReset() async {
