@@ -217,7 +217,7 @@ final class SpeechTests: XCTestCase {
         try? await Task.sleep(for: .milliseconds(20))
         s.reset()
         await run.value
-        XCTAssertGreaterThan(r.stops, 0)
+        XCTAssertEqual(r.stops, 2) // once to call off the setup, once for the mic that opened anyway
         XCTAssertEqual(s.state, .idle)
         XCTAssertEqual(s.text, "")
     }

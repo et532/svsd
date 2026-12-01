@@ -34,7 +34,7 @@ final class AppleSpeechRecognizer: SpeechRecognizer {
             try session.setCategory(.record, mode: .measurement, options: .duckOthers)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
             let node = engine.inputNode
-            node.installTap(onBus: 0, bufferSize: 1024, format: node.outputFormat(forBus: 0)) { [weak self] buf, _ in
+            node.installTap(onBus: 0, bufferSize: 1024, format: node.outputFormat(forBus: 0)) { @Sendable [weak self] buf, _ in // runs on the audio thread, never the main actor
                 run.feed(buf)
                 guard let ch = buf.floatChannelData?[0] else { return }
                 let n = Int(buf.frameLength)
