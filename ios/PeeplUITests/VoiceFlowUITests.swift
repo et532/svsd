@@ -32,6 +32,26 @@ final class VoiceFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Fix the name Jordan"].waitForExistence(timeout: 20))
     }
 
+    /// A long note: the words sit above Stop, and the box stops growing both while talking and in review.
+    func testLongDictationStaysCapped() {
+        let app = XCUIApplication()
+        let script = String(repeating: "Met Jorden Lee at a climbing gym and we talked about bikes. ", count: 8)
+        app.launchArguments = ["-PeeplVoiceScript", script, "-PeeplInMemory", "YES", "-PeeplSkipOnboarding", "YES", "-PeeplAPIBase", "http://127.0.0.1:9"]
+        app.launch()
+        app.buttons["Add person"].tap()
+        app.buttons["Voice"].tap()
+        let words = app.scrollViews["transcript"], stop = app.buttons["Stop"], send = app.buttons["Send"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 20))
+        sleep(8)
+        XCTAssertEqual(words.frame.height, 144, accuracy: 1)
+        XCTAssertLessThanOrEqual(words.frame.maxY, stop.frame.minY + 3) // Stop's 44 pt tap area starts 2 pt above its circle
+        shot("composer-recording-long")
+        XCTAssertTrue(send.waitForExistence(timeout: 30))
+        XCTAssertEqual(words.frame.height, 144, accuracy: 1)
+        XCTAssertTrue(send.isHittable)
+        shot("composer-review-long")
+    }
+
     func testSeveralPeople() {
         let app = XCUIApplication()
         app.launchArguments = ["-PeeplInMemory", "YES", "-PeeplSkipOnboarding", "YES", "-PeeplAPIBase", "http://127.0.0.1:9"]
@@ -52,6 +72,7 @@ final class VoiceFlowUITests: XCTestCase {
     func testSpeechPermissionPrompt() {
         let app = XCUIApplication()
         app.resetAuthorizationStatus(for: .microphone)
+        app.launchArguments = ["-PeeplInMemory", "YES", "-PeeplSkipOnboarding", "YES"] // a fresh install would show onboarding instead
         app.launch()
         app.buttons["Add person"].tap()
         app.buttons["Voice"].tap()

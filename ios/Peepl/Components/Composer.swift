@@ -14,6 +14,10 @@ struct Composer: View {
     var primer = false // Add only: first mic tap asks permission with a short explanation (ONBOARDING.md 6f)
     var onText: ((String) -> Void)? // live text (typed, or streaming while talking), for Add's checklist
 
+    // The mic / stop / send circles sit `inset` from the box's top, bottom and right; the box corner is concentric with them.
+    private static let button: CGFloat = 40, inset: CGFloat = 6, radius = button / 2 + inset
+    private static let textInset: CGFloat = 10 // text starts this far inside `inset`
+
     @State private var text = ""
     @State private var voice = VoiceSession()
     @State private var plain = true
@@ -63,14 +67,14 @@ struct Composer: View {
         if let onMic { onMic(); return }
         focused = false
         let sorted = (people as? [Person])?.sorted { $0.lastContacted > $1.lastContacted } ?? (people ?? [])
-        Task { await voice.start(names: sorted.map(\.name)) }
+        Task { await voice.start(names: sorted.map(\.name), after: text) }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
         // its own line, not the placeholder: it must show even when there is text in the field
         if let m = voice.message {
-            Text(m).font(Theme.font(13)).foregroundStyle(Theme.inkMuted).padding(.horizontal, 6).padding(.top, 8)
+            Text(m).font(Theme.font(13)).foregroundStyle(Theme.inkMuted).padding(.horizontal, Self.textInset).padding(.top, 6)
                 .transition(.opacity.combined(with: reduce ? .identity : .move(edge: .top)))
         }
         if showPrimer {
@@ -85,7 +89,7 @@ struct Composer: View {
                     }
                 }
             }
-            .padding(14).frame(maxWidth: .infinity, alignment: .leading).glass(18).padding(.top, 8).transition(.opacity)
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading).glass(Self.radius - Self.inset).padding(.bottom, Self.inset).transition(.opacity)
         }
         if micOff {
             HStack {
@@ -93,42 +97,45 @@ struct Composer: View {
                 Button { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } label: { Text("Open Settings").hitArea(0, 12) }
                     .font(Theme.font(13, .medium)).foregroundStyle(Theme.ink)
             }
-            .padding(.horizontal, 6).padding(.top, 8)
+            .padding(.horizontal, Self.textInset).padding(.top, 6)
         }
+        if recording && !voice.text.isEmpty { transcript }
         HStack(alignment: .bottom, spacing: 8) {
-            field
             if recording {
-                Waveform(level: { voice.recognizer.level }).frame(height: 40)
+                Waveform(level: { voice.recognizer.level }).frame(height: Self.button).padding(.leading, Self.textInset)
                     .transition(.opacity.combined(with: reduce ? .identity : .scale(scale: 0.8, anchor: .leading)))
                 Button { voice.stop() } label: {
                     Image(systemName: "stop.fill").font(Theme.font(16)).foregroundStyle(.white)
                         .symbolEffect(.pulse, isActive: !reduce) // listening
-                        .frame(width: 40, height: 40).background(Theme.night, in: .circle).hitArea(2, 2)
+                        .frame(width: Self.button, height: Self.button).background(Theme.night, in: .circle).hitArea(2, 2)
                 }
                 .buttonStyle(PressStyle(scale: 0.9)).accessibilityLabel("Stop").transition(swap)
             } else {
+                field
                 Button { listen() } label: {
-                    Image(systemName: "mic").font(Theme.font(18)).foregroundStyle(Theme.ink).frame(width: 40, height: 40).hitArea(2, 2)
+                    Image(systemName: "mic").font(Theme.font(18)).foregroundStyle(Theme.ink).frame(width: Self.button, height: Self.button).hitArea(2, 2)
                 }
                 .buttonStyle(PressStyle(scale: 0.9)).accessibilityLabel("Voice").transition(swap)
             }
             if !trimmed.isEmpty {
                 Button { sends += 1; onSend(trimmed); text = ""; voice.reset(); plain = true } label: {
                     Image(systemName: "arrow.up").font(Theme.font(16, .semibold)).foregroundStyle(.white)
-                        .frame(width: 40, height: 40).background(Theme.night, in: .circle).hitArea(2, 2)
+                        .frame(width: Self.button, height: Self.button).background(Theme.night, in: .circle).hitArea(2, 2)
                 }
                 .buttonStyle(PressStyle(scale: 0.9)).accessibilityLabel("Send").transition(.scale.combined(with: .opacity))
             }
         }
         }
-        .padding(.horizontal, 10).padding(.vertical, 3)
-        .frame(minHeight: tall ? 84 : nil)
-        .pastel(in: RoundedRectangle(cornerRadius: 26), tint: Theme.lavender)
+        .padding(Self.inset)
+        .frame(minHeight: tall ? 84 : nil, alignment: .bottom)
+        .clipShape(RoundedRectangle(cornerRadius: Self.radius)) // words appear at their final spot while the box is still growing
+        .pastel(in: RoundedRectangle(cornerRadius: Self.radius), tint: Theme.lavender)
         .overlay { // focus: a faint border
-            RoundedRectangle(cornerRadius: 26).stroke(Theme.ink.opacity(focused ? 0.18 : 0), lineWidth: 1).allowsHitTesting(false)
+            RoundedRectangle(cornerRadius: Self.radius).stroke(Theme.ink.opacity(focused ? 0.18 : 0), lineWidth: 1).allowsHitTesting(false)
         }
         .animation(snap, value: trimmed.isEmpty)
         .animation(snap, value: recording)
+        .animation(snap, value: voice.text.isEmpty)
         .animation(snap, value: focused)
         .animation(snap, value: voice.message)
         .animation(snap, value: showPrimer)
@@ -145,19 +152,33 @@ struct Composer: View {
         }
     }
 
-    @ViewBuilder private var field: some View {
-        if recording {
-            ScrollView {
-                if let people {
-                    NameNote(text: .constant(voice.text), fixed: .constant([]), people: people, onPlain: {}, interactive: false)
-                } else {
-                    Text(voice.text.isEmpty ? " " : voice.text).font(Theme.font(16)).foregroundStyle(Theme.ink)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10).padding(.leading, 6)
-                }
+    /// While talking: the words so far, full width above the waveform, following the newest.
+    private var transcript: some View {
+        capped {
+            if let people {
+                note(NameNote(text: .constant(voice.text), fixed: .constant([]), people: people, onPlain: {}, interactive: false))
+            } else {
+                Text(voice.text).font(Theme.font(16)).foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 9).padding(.leading, Self.textInset)
             }
-            .defaultScrollAnchor(.bottom).frame(maxHeight: 144).fixedSize(horizontal: false, vertical: true)
-        } else if showNote, let people {
-            NameNote(text: $text, fixed: $voice.fixed, people: people) { plain = true; focused = true }
+        }
+        .defaultScrollAnchor(.bottom)
+        .padding(.trailing, Self.textInset)
+    }
+
+    /// Dictated text stops growing at 144 pt and scrolls.
+    private func capped(@ViewBuilder _ content: () -> some View) -> some View {
+        ScrollView(content: content).frame(maxHeight: 144).fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("transcript")
+    }
+
+    // NameNote brings 6 pt leading and 10 pt vertical padding of its own; trimmed so one line is no taller than the button
+    private func note(_ n: NameNote) -> some View { n.padding(.leading, Self.textInset - 6).padding(.vertical, -1.5) }
+
+    @ViewBuilder private var field: some View {
+        if showNote, let people {
+            capped { note(NameNote(text: $text, fixed: $voice.fixed, people: people) { plain = true; focused = true }) }
+                .defaultScrollAnchor(.bottom, for: .initialOffset) // opens at the end of the note, then stays where you put it
         } else {
             TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Theme.inkMuted), axis: .vertical)
                 .font(Theme.font(16)).foregroundStyle(Theme.ink)
@@ -173,7 +194,7 @@ struct Composer: View {
                         .padding(.horizontal, -4).clipped() // 4 pt of room for an outline at the start of a line
                     }
                 }
-                .padding(.vertical, 10).padding(.leading, 6)
+                .padding(.vertical, 9).padding(.leading, Self.textInset).frame(minHeight: Self.button)
         }
     }
 }

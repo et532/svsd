@@ -112,7 +112,6 @@ struct Step5Demo: View {
                         HStack(spacing: 12) {
                             Waveform { stage == 2 ? Float(0.25 + 0.6 * abs(sin(Date.now.timeIntervalSinceReferenceDate * 7))) : 0 }
                                 .opacity(stage == 2 ? 1 : 0.4)
-                            Spacer()
                             Image(systemName: "mic.fill").font(Theme.font(20)).foregroundStyle(stage == 2 ? .white : Theme.ink)
                                 .frame(width: 48, height: 48).background(stage == 2 ? Theme.accent : .white.opacity(0.7), in: Circle())
                         }
