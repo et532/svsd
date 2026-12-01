@@ -120,6 +120,22 @@ enum PeopleStore {
         return fixed
     }
 
+    /// Rewrites "met at" values saved as a time clause ("2023 when you were ... at Vanderbilt") to just the place.
+    @discardableResult
+    static func repairMetPlaces(in context: ModelContext) -> Int {
+        var fixed = 0
+        for p in (try? context.fetch(FetchDescriptor<Person>())) ?? [] {
+            guard let old = p.met.context, Capture.isTimedMet(old) else { continue }
+            let place = Capture.metPlace(old) ?? Capture.parsePerson(p.story, people: []).met
+            p.met.context = place ?? "Somewhere"
+            for m in p.moments where m.firstMeeting == true && m.title == "Met at \(old)" { m.title = place.map { "Met at \($0)" } ?? "First meeting" }
+            p.updatedAt = Date()
+            fixed += 1
+        }
+        if fixed > 0 { try? context.save() }
+        return fixed
+    }
+
     /// Web addMoment: moment (dated by the note's first sentence, else today), follow-up to-do, closeness +1 (max 3).
     /// lastContacted only moves forward, and the snooze clears only when it does.
     @discardableResult

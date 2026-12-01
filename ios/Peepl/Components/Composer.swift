@@ -6,7 +6,7 @@ import AVFoundation
 struct Composer: View {
     let placeholder: String
     var autofocus = false
-    var tall = false // 1.5x the height, so it reads as something to tap
+    var docked = false // at the bottom of the screen, as tall as the ask bar
     let onSend: (String) -> Void
     var onMic: (() -> Void)?
     var people: [any Named]?
@@ -15,7 +15,9 @@ struct Composer: View {
     var onText: ((String) -> Void)? // live text (typed, or streaming while talking), for Add's checklist
 
     // The mic / stop / send circles sit `inset` from the box's top, bottom and right; the box corner is concentric with them.
-    private static let button: CGFloat = 40, inset: CGFloat = 6, radius = button / 2 + inset
+    private static let button: CGFloat = 40
+    private var inset: CGFloat { docked ? (AskBar.height - Self.button) / 2 : 6 }
+    private var radius: CGFloat { Self.button / 2 + inset }
     private static let textInset: CGFloat = 10 // text starts this far inside `inset`
 
     @State private var text = ""
@@ -33,9 +35,9 @@ struct Composer: View {
     private var trimmed: String { (recording ? "" : text).trimmingCharacters(in: .whitespacesAndNewlines) }
 
     init(placeholder: String, autofocus: Bool = false, onSend: @escaping (String) -> Void, onMic: (() -> Void)? = nil,
-         people: [any Named]? = nil, startVoice: Bool = false, tall: Bool = false, primer: Bool = false, onText: ((String) -> Void)? = nil) {
+         people: [any Named]? = nil, startVoice: Bool = false, docked: Bool = false, primer: Bool = false, onText: ((String) -> Void)? = nil) {
         self.placeholder = placeholder; self.autofocus = autofocus; self.onSend = onSend; self.onMic = onMic; self.people = people
-        self.startVoice = startVoice; self.tall = tall; self.primer = primer; self.onText = onText
+        self.startVoice = startVoice; self.docked = docked; self.primer = primer; self.onText = onText
     }
 
     private func listen() {
@@ -89,7 +91,7 @@ struct Composer: View {
                     }
                 }
             }
-            .padding(14).frame(maxWidth: .infinity, alignment: .leading).glass(Self.radius - Self.inset).padding(.bottom, Self.inset).transition(.opacity)
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading).glass(radius - inset).padding(.bottom, inset).transition(.opacity)
         }
         if micOff {
             HStack {
@@ -126,12 +128,11 @@ struct Composer: View {
             }
         }
         }
-        .padding(Self.inset)
-        .frame(minHeight: tall ? 84 : nil, alignment: .bottom)
-        .clipShape(RoundedRectangle(cornerRadius: Self.radius)) // words appear at their final spot while the box is still growing
-        .pastel(in: RoundedRectangle(cornerRadius: Self.radius), tint: Theme.lavender)
+        .padding(inset)
+        .clipShape(RoundedRectangle(cornerRadius: radius)) // words appear at their final spot while the box is still growing
+        .pastel(in: RoundedRectangle(cornerRadius: radius), tint: Theme.lavender)
         .overlay { // focus: a faint border
-            RoundedRectangle(cornerRadius: Self.radius).stroke(Theme.ink.opacity(focused ? 0.18 : 0), lineWidth: 1).allowsHitTesting(false)
+            RoundedRectangle(cornerRadius: radius).stroke(Theme.ink.opacity(focused ? 0.18 : 0), lineWidth: 1).allowsHitTesting(false)
         }
         .animation(snap, value: trimmed.isEmpty)
         .animation(snap, value: recording)

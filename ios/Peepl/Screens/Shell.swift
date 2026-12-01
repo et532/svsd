@@ -174,7 +174,7 @@ struct RootView: View {
                 Spacer()
             }
             .sheet(isPresented: $showSettings) { SettingsView().presentationDetents([.medium, .large]) }
-            VStack { Spacer(); AskBar() }.ignoresSafeArea(.keyboard) // stays put under Add / Find instead of riding the keyboard
+            VStack { Spacer(); AskBar() }.ignoresSafeArea(edges: .bottom) // measured from the screen edge; also stays put under Add / Find instead of riding the keyboard
             }
             // the mindmap's orbs are drawn in its Canvas inside this container, so it must not scale or shift there (an edge would show); Connections' ground is separate
             // drawing only, as in GrowTransition: scaleEffect / offset are seen by layout, so the list and the ask bar's gradient
@@ -188,7 +188,7 @@ struct RootView: View {
             ForEach(Array(zip(nav.keys, nav.layers).enumerated()), id: \.element.0) { i, entry in
                 let layer = entry.1
                 LayerHost(layer: layer)
-                    .transition(reduce ? .opacity : layer.isProfile ? (nav.growFrom[entry.0].map { AnyTransition(GrowTransition(from: $0.offsetBy(dx: -nav.hostFrame.minX, dy: -nav.hostFrame.minY), to: CGRect(origin: CGPoint(x: -nav.hostFrame.minX, y: -nav.hostFrame.minY), size: UIScreen.main.bounds.size))) } ?? .move(edge: .trailing)) : AnyTransition.asymmetric(insertion: AnyTransition(RevealTransition(origin: nav.revealOrigin)), removal: AnyTransition(RevealTransition(origin: nav.closeOrigin))))
+                    .transition(reduce ? .opacity : layer.isProfile ? (nav.growFrom[entry.0].map { AnyTransition(GrowTransition(from: $0.offsetBy(dx: -nav.hostFrame.minX, dy: -nav.hostFrame.minY), to: CGRect(origin: CGPoint(x: -nav.hostFrame.minX, y: -nav.hostFrame.minY), size: UIScreen.main.bounds.size))) } ?? .asymmetric(insertion: .opacity, removal: .move(edge: .trailing))) : AnyTransition.asymmetric(insertion: AnyTransition(RevealTransition(origin: nav.revealOrigin)), removal: AnyTransition(RevealTransition(origin: nav.closeOrigin))))
                     .zIndex(Double(i) + 1)
             }
             if showOnboarding {
@@ -251,6 +251,7 @@ struct RootView: View {
         .task {
             Seed.loadIfEmpty(context)
             PeopleStore.repairLinks(in: context)
+            PeopleStore.repairMetPlaces(in: context)
             if !showOnboarding { maybeCoach(); refreshTip() }
             if BackupReminder.shouldRemind(count: (try? context.fetchCount(FetchDescriptor<Person>())) ?? 0) { nav.say(BackupReminder.text) }
             #if DEBUG
@@ -260,13 +261,13 @@ struct RootView: View {
     }
 }
 
-/// The page under a profile steps back: scale 0.96 about its centre, 30 pt to the left.
+/// The page under a profile steps back: scale 0.96 about its centre, no sideways move.
 private struct Recede: GeometryEffect {
     var depth: CGFloat
     var animatableData: CGFloat { get { depth } set { depth = newValue } }
     func effectValue(size: CGSize) -> ProjectionTransform {
         let s = 1 - 0.04 * depth
-        return ProjectionTransform(CGAffineTransform(a: s, b: 0, c: 0, d: s, tx: (1 - s) * size.width / 2 - 30 * depth, ty: (1 - s) * size.height / 2))
+        return ProjectionTransform(CGAffineTransform(a: s, b: 0, c: 0, d: s, tx: (1 - s) * size.width / 2, ty: (1 - s) * size.height / 2))
     }
 }
 
