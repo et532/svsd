@@ -6,7 +6,7 @@ import Observation
 protocol SpeechRecognizer: AnyObject {
     func authorize() async -> Bool
     /// Each value is the whole dictation so far.
-    func start(contextualStrings: [String]) async throws -> AsyncThrowingStream<String, Error>
+    @MainActor func start(contextualStrings: [String]) async throws -> AsyncThrowingStream<String, Error>
     var level: Float { get }
     func stop()
 }
@@ -14,6 +14,7 @@ protocol SpeechRecognizer: AnyObject {
 final class AppleSpeechRecognizer: SpeechRecognizer {
     private let engine = AVAudioEngine()
     private var dictation: Dictation?
+    private var stops = 0 // a stop during setup means the mic must not open at all
     private(set) var level: Float = 0
 
     func authorize() async -> Bool {
@@ -23,7 +24,9 @@ final class AppleSpeechRecognizer: SpeechRecognizer {
     }
 
     func start(contextualStrings: [String]) async throws -> AsyncThrowingStream<String, Error> {
+        let asked = stops
         let run = try await Dictation(names: contextualStrings)
+        guard asked == stops else { run.finish(); throw CancellationError() }
         stop() // never two taps on one engine
         dictation = run
         do {
@@ -48,6 +51,7 @@ final class AppleSpeechRecognizer: SpeechRecognizer {
     }
 
     func stop() {
+        stops += 1
         guard let run = dictation else { return }
         dictation = nil
         engine.stop()
@@ -111,6 +115,7 @@ enum Speech {
     @ObservationIgnored private var grace: Task<Void, Never>?
     @ObservationIgnored private var runs = 0 // bumped by reset, so a start still being set up gives up
     @ObservationIgnored private var starting = false
+    @ObservationIgnored private var before = "" // what the field held when this recording began
     @ObservationIgnored private let finalWait: Duration
 
     // shortcut: a fixed wait for the last words; lengthen it if a slow (server) recognizer still loses them
@@ -119,14 +124,15 @@ enum Speech {
         self.finalWait = finalWait
     }
 
-    /// `after`: what is already in the field. Talking again adds to it.
-    func start(names: [String], after: String = "") async {
+    /// `after`: what is already in the field, read once the mic is open (it can be typed in meanwhile). Talking adds to it.
+    func start(names: [String], after: @autoclosure () -> String = "") async {
         guard !starting, state != .recording else { return } // setting up takes a moment: a second tap must not open a second mic
         starting = true
         let stream = await open(names: names)
         starting = false
         guard let stream else { return }
-        let before = after.trimmingCharacters(in: .whitespacesAndNewlines)
+        let before = after().trimmingCharacters(in: .whitespacesAndNewlines)
+        self.before = before
         let kept = before.isEmpty ? [] : fixed
         text = before; fixed = kept
         state = .recording
@@ -169,8 +175,10 @@ enum Speech {
     private static let broken = "Voice is not working right now. Type instead."
 
     private func fail() {
-        guard state != .review else { return }
-        if text.isEmpty { message = Self.broken; state = .idle } else { finish() }
+        guard state == .recording else { return }
+        guard text == before else { return finish() } // new words arrived: keep them
+        grace?.cancel(); grace = nil
+        message = Self.broken; state = .idle
     }
 
     private func finish() {
@@ -193,7 +201,7 @@ enum Speech {
 
     func reset() {
         runs += 1
-        if state == .recording { recognizer.stop() } // only then: stop() also lets go of the shared audio session
+        if state == .recording || starting { recognizer.stop() }
         grace?.cancel(); grace = nil
         job?.cancel()
         state = .idle; text = ""; fixed = []; message = nil
