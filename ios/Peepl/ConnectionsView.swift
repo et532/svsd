@@ -113,6 +113,15 @@ struct ConnectionsView: View {
                 }
                 .ignoresSafeArea(.keyboard)
             }
+            // the mask hides rows but they would still take taps: swallow them where nothing shows (same 27 / 28 as above)
+            .overlay(alignment: .top) { shield(27, .top) }
+            .overlay(alignment: .bottom) { shield(28, .bottom).ignoresSafeArea(.keyboard) }
+    }
+
+    private func shield(_ height: CGFloat, _ edge: Edge.Set) -> some View {
+        Color.clear.frame(height: height)
+            .background { Color.clear.contentShape(.rect).onTapGesture {}.ignoresSafeArea(edges: edge) }
+            .accessibilityHidden(true)
     }
 }
 
