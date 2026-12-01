@@ -63,7 +63,7 @@ struct Composer: View {
         if let onMic { onMic(); return }
         focused = false
         let sorted = (people as? [Person])?.sorted { $0.lastContacted > $1.lastContacted } ?? (people ?? [])
-        Task { await voice.start(names: sorted.map(\.name)) }
+        Task { await voice.start(names: sorted.map(\.name), after: text) }
     }
 
     var body: some View {
