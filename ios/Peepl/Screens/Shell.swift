@@ -177,8 +177,9 @@ struct RootView: View {
             VStack { Spacer(); AskBar() }.ignoresSafeArea(.keyboard) // stays put under Add / Find instead of riding the keyboard
             }
             // the mindmap's orbs are drawn in its Canvas inside this container, so it must not scale or shift there (an edge would show); Connections' ground is separate
-            .scaleEffect(reduce || nav.tab == .mindmap ? 1 : 1 - 0.04 * depth)
-            .offset(x: reduce || nav.tab == .mindmap ? 0 : -30 * depth)
+            // drawing only, as in GrowTransition: scaleEffect / offset are seen by layout, so the list and the ask bar's gradient
+            // lost the bottom safe area the moment they moved and ended in a hard line above the home indicator
+            .modifier(Recede(depth: reduce || nav.tab == .mindmap ? 0 : depth).ignoredByLayout())
             // dim with an overlay, not opacity, so the ground never shows through
             .overlay { Color.black.opacity(0.05 * depth).ignoresSafeArea().allowsHitTesting(false) }
             // covered by Add / Find / a profile: out of the accessibility tree, or VoiceOver (and UI tests' hit tests) reach the list through the layer
@@ -256,6 +257,16 @@ struct RootView: View {
             if UserDefaults.standard.string(forKey: "findQuery") != nil { nav.push(.find()) } // see FindView.preset
             #endif
         }
+    }
+}
+
+/// The page under a profile steps back: scale 0.96 about its centre, 30 pt to the left.
+private struct Recede: GeometryEffect {
+    var depth: CGFloat
+    var animatableData: CGFloat { get { depth } set { depth = newValue } }
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let s = 1 - 0.04 * depth
+        return ProjectionTransform(CGAffineTransform(a: s, b: 0, c: 0, d: s, tx: (1 - s) * size.width / 2 - 30 * depth, ty: (1 - s) * size.height / 2))
     }
 }
 
