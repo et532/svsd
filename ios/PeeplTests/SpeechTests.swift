@@ -10,6 +10,19 @@ private final class ThrowingRecognizer: SpeechRecognizer {
     func stop() {}
 }
 
+/// Takes a while to set the mic up, like the first use of dictation.
+private final class SlowStartRecognizer: SpeechRecognizer {
+    var level: Float = 0
+    private(set) var starts = 0, stops = 0
+    func authorize() async -> Bool { true }
+    func start(contextualStrings: [String]) async throws -> AsyncThrowingStream<String, Error> {
+        starts += 1
+        try await Task.sleep(for: .milliseconds(80))
+        return AsyncThrowingStream { $0.yield("hello"); $0.finish() }
+    }
+    func stop() { stops += 1 }
+}
+
 /// Hears "hello", then like Apple sends `onStop` only after the audio ends (nil: never answers).
 private final class LateRecognizer: SpeechRecognizer {
     var level: Float = 0
@@ -141,4 +154,55 @@ final class SpeechTests: XCTestCase {
         XCTAssertEqual(s.text, "")
         XCTAssertTrue(s.fixed.isEmpty)
     }
+
+    /// Recorded from DictationTranscriber on a recording with 20 s and 12 s pauses (words shortened).
+    func testTranscriptKeepsEverythingAcrossPauses() {
+        var t = Transcript()
+        t.add("Hi there", final: false)
+        t.add("Hi there hi there I just met", final: false)
+        t.add("Hi there hi there I just met Maya. I will send my plan", final: true)
+        t.add(".", final: true)
+        t.add(" also", final: false)
+        XCTAssertEqual(t.text, "Hi there hi there I just met Maya. I will send my plan. also")
+        t.add(". Also remind me", final: false)
+        XCTAssertEqual(t.text, "Hi there hi there I just met Maya. I will send my plan. Also remind me")
+        t.add(". Also remind me that her birthday is in May.", final: true)
+        XCTAssertEqual(t.text, "Hi there hi there I just met Maya. I will send my plan. Also remind me that her birthday is in May.")
+    }
+
+    func testTranscriptJoin() {
+        XCTAssertEqual(Transcript.join("", " . Hello"), "Hello")
+        XCTAssertEqual(Transcript.join("Hello", " world"), "Hello world")
+        XCTAssertEqual(Transcript.join("Hello", ", world"), "Hello, world")
+        XCTAssertEqual(Transcript.join("Hello.", ". "), "Hello.")
+    }
+
+    func testTalkingAgainAddsToTheNote() async {
+        let s = session("I met him this semester")
+        await s.start(names: [], after: "Met Sam Lee. ")
+        XCTAssertEqual(s.text, "Met Sam Lee. I met him this semester")
+    }
+
+    func testSecondTapDuringSetupOpensOneMic() async {
+        let r = SlowStartRecognizer()
+        let s = VoiceSession(recognizer: r)
+        async let a: Void = s.start(names: [])
+        async let b: Void = s.start(names: [])
+        _ = await (a, b)
+        XCTAssertEqual(r.starts, 1)
+        XCTAssertEqual(s.text, "hello")
+    }
+
+    func testResetDuringSetupStopsMic() async {
+        let r = SlowStartRecognizer()
+        let s = VoiceSession(recognizer: r)
+        let run = Task { await s.start(names: []) }
+        try? await Task.sleep(for: .milliseconds(20))
+        s.reset()
+        await run.value
+        XCTAssertEqual(r.stops, 1)
+        XCTAssertEqual(s.state, .idle)
+        XCTAssertEqual(s.text, "")
+    }
+
 }

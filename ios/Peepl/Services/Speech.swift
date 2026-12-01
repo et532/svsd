@@ -5,18 +5,15 @@ import Observation
 
 protocol SpeechRecognizer: AnyObject {
     func authorize() async -> Bool
-    func start(contextualStrings: [String]) throws -> AsyncThrowingStream<String, Error>
+    /// Each value is the whole dictation so far.
+    func start(contextualStrings: [String]) async throws -> AsyncThrowingStream<String, Error>
     var level: Float { get }
     func stop()
 }
 
-struct SpeechUnavailable: Error {}
-
 final class AppleSpeechRecognizer: SpeechRecognizer {
     private let engine = AVAudioEngine()
-    private var request: SFSpeechAudioBufferRecognitionRequest?
-    private var task: SFSpeechRecognitionTask?
-    private var stopped = false
+    private var dictation: Dictation?
     private(set) var level: Float = 0
 
     func authorize() async -> Bool {
@@ -25,47 +22,37 @@ final class AppleSpeechRecognizer: SpeechRecognizer {
         return await AVAudioApplication.requestRecordPermission()
     }
 
-    func start(contextualStrings: [String]) throws -> AsyncThrowingStream<String, Error> {
-        guard let rec = SFSpeechRecognizer(locale: .current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
-              rec.isAvailable else { throw SpeechUnavailable() }
-        let req = SFSpeechAudioBufferRecognitionRequest()
-        req.shouldReportPartialResults = true
-        req.requiresOnDeviceRecognition = rec.supportsOnDeviceRecognition
-        req.addsPunctuation = true
-        req.contextualStrings = contextualStrings
-        request = req
-        stopped = false
-
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement, options: .duckOthers)
-        try session.setActive(true, options: .notifyOthersOnDeactivation)
-        let input = engine.inputNode
-        input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { [weak self] buf, _ in
-            self?.request?.append(buf)
-            guard let ch = buf.floatChannelData?[0] else { return }
-            let n = Int(buf.frameLength)
-            var sum: Float = 0
-            for i in 0..<n { sum += ch[i] * ch[i] }
-            self?.level = min(1, (n > 0 ? (sum / Float(n)).squareRoot() : 0) * 8)
-        }
-        engine.prepare()
-        try engine.start()
-
-        return AsyncThrowingStream { cont in
-            task = rec.recognitionTask(with: req) { [weak self] result, error in
-                if let result { cont.yield(result.bestTranscription.formattedString) }
-                if result?.isFinal == true { cont.finish() }
-                else if let error { cont.finish(throwing: self?.stopped == true ? nil : error) }
+    func start(contextualStrings: [String]) async throws -> AsyncThrowingStream<String, Error> {
+        let run = try await Dictation(names: contextualStrings)
+        stop() // never two taps on one engine
+        dictation = run
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+            try session.setActive(true, options: .notifyOthersOnDeactivation)
+            let node = engine.inputNode
+            node.installTap(onBus: 0, bufferSize: 1024, format: node.outputFormat(forBus: 0)) { [weak self] buf, _ in
+                run.feed(buf)
+                guard let ch = buf.floatChannelData?[0] else { return }
+                let n = Int(buf.frameLength)
+                var sum: Float = 0
+                for i in 0..<n { sum += ch[i] * ch[i] }
+                self?.level = min(1, (n > 0 ? (sum / Float(n)).squareRoot() : 0) * 8)
             }
-            cont.onTermination = { [weak self] _ in self?.stop() }
+            engine.prepare()
+            try engine.start()
+        } catch { stop(); throw error }
+        return run.texts { [weak self, weak run] in
+            DispatchQueue.main.async { if let run, self?.dictation === run { self?.stop() } }
         }
     }
 
     func stop() {
-        stopped = true
-        if engine.isRunning { engine.stop(); engine.inputNode.removeTap(onBus: 0) }
-        request?.endAudio()
-        request = nil
+        guard let run = dictation else { return }
+        dictation = nil
+        engine.stop()
+        engine.inputNode.removeTap(onBus: 0)
+        run.finish()
         level = 0
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
@@ -122,7 +109,8 @@ enum Speech {
     @ObservationIgnored let recognizer: SpeechRecognizer
     @ObservationIgnored private var job: Task<Void, Never>?
     @ObservationIgnored private var grace: Task<Void, Never>?
-    @ObservationIgnored private var runs = 0 // bumped by reset, so a start still waiting for permission gives up
+    @ObservationIgnored private var runs = 0 // bumped by reset, so a start still being set up gives up
+    @ObservationIgnored private var starting = false
     @ObservationIgnored private let finalWait: Duration
 
     // shortcut: a fixed wait for the last words; lengthen it if a slow (server) recognizer still loses them
@@ -131,25 +119,25 @@ enum Speech {
         self.finalWait = finalWait
     }
 
-    func start(names: [String]) async {
-        message = nil
-        let run = runs
-        let allowed = await recognizer.authorize()
-        guard run == runs else { return }
-        guard allowed else {
-            message = "Microphone or speech access is off. Allow it in Settings, or type."
-            state = .idle
-            return
-        }
-        let stream: AsyncThrowingStream<String, Error>
-        do { stream = try recognizer.start(contextualStrings: Array(names.prefix(60))) }
-        catch { fail(); return }
+    /// `after`: what is already in the field. Talking again adds to it.
+    func start(names: [String], after: String = "") async {
+        guard !starting, state != .recording else { return } // setting up takes a moment: a second tap must not open a second mic
+        starting = true
+        let stream = await open(names: names)
+        starting = false
+        guard let stream else { return }
+        let before = after.trimmingCharacters(in: .whitespacesAndNewlines)
+        let kept = before.isEmpty ? [] : fixed
+        text = before; fixed = kept
         state = .recording
         grace?.cancel(); grace = nil
         let task = Task { [weak self] in
             do {
                 // an empty last result must not wipe the words already shown
-                for try await words in stream where !words.isEmpty { let r = NameFixes.applyFixes(words); self?.text = r.text; self?.fixed = r.fixed }
+                for try await words in stream where !words.isEmpty {
+                    let r = NameFixes.applyFixes(words)
+                    self?.text = before.isEmpty ? r.text : before + " " + r.text; self?.fixed = kept + r.fixed
+                }
                 self?.finish()
             } catch { self?.fail() }
         }
@@ -157,9 +145,32 @@ enum Speech {
         await task.value
     }
 
+    /// Permission, then the mic. nil: refused, broken, or the screen closed meanwhile.
+    private func open(names: [String]) async -> AsyncThrowingStream<String, Error>? {
+        message = nil
+        let run = runs
+        let allowed = await recognizer.authorize()
+        guard run == runs else { return nil }
+        guard allowed else {
+            message = "Microphone or speech access is off. Allow it in Settings, or type."
+            state = .idle
+            return nil
+        }
+        do {
+            let stream = try await recognizer.start(contextualStrings: Array(names.prefix(60)))
+            guard run == runs else { recognizer.stop(); return nil }
+            return stream
+        } catch {
+            if run == runs { message = Self.broken; state = .idle }
+            return nil
+        }
+    }
+
+    private static let broken = "Voice is not working right now. Type instead."
+
     private func fail() {
         guard state != .review else { return }
-        if text.isEmpty { message = "Voice is not working right now. Type instead."; state = .idle } else { finish() }
+        if text.isEmpty { message = Self.broken; state = .idle } else { finish() }
     }
 
     private func finish() {
