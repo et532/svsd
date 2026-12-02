@@ -152,7 +152,8 @@ struct MindmapView: View {
             let a = nodes[l.a], b = nodes[l.b], pa = pos[l.a], pb = pos[l.b]
             guard screen.contains(pa) || screen.contains(pb) else { continue }
             var from = pa, to = pb, plopAlpha = 1.0
-            let newest = [(a.id, m.born[a.id]), (b.id, m.born[b.id])].compactMap { id, bn in bn.map { (id, $0) } }.max { $0.1.t < $1.1.t }
+            // no allocation per link per frame unless somebody is plopping in (born is empty almost always)
+            let newest: (String, MindmapModel.Born)? = m.born.isEmpty ? nil : [(a.id, m.born[a.id]), (b.id, m.born[b.id])].compactMap { id, bn in bn.map { (id, $0) } }.max { $0.1.t < $1.1.t }
             if let (id, bn) = newest {
                 let n = linkNo[id, default: 0]; linkNo[id] = n + 1
                 let lk = Plop.link(age: now - bn.t, index: n, full: bn.full, reduce: reduceM)
