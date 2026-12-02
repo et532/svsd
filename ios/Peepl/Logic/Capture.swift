@@ -326,6 +326,15 @@ enum Capture {
 
     private static let partnerRx = rx(#"\b(?i:girlfriend|boyfriend|wife|husband|partner|fianc[ée]e?|spouse)\b,?\s+(?:(?i:named|called)\s+)?([A-Z][\p{L}'’-]+(?:\s+[A-Z][\p{L}'’-]+)?)"#)
     /// "girlfriend named Christina" / "his wife Christina Lee": the partner's name, or nil.
+    /// "I met HIM", "SHE loves running": the pronouns decide, the more frequent side wins, none or a tie is `.other`.
+    /// A partner clause ("girlfriend named Christina") is cut out first so it isn't counted for the person met.
+    static func parseGender(_ text: String) -> Gender {
+        let words = sub(partnerRx, text).lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
+        let male = words.filter { ["he", "him", "his", "himself"].contains($0) }.count
+        let female = words.filter { ["she", "her", "hers", "herself"].contains($0) }.count
+        return male > female ? .male : female > male ? .female : .other
+    }
+
     static func partnerName(_ text: String) -> String? { grp(first(partnerRx, text), 1, text) }
 
     static func slug(_ name: String) -> String {

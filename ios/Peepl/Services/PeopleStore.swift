@@ -61,6 +61,7 @@ enum PeopleStore {
             lastContacted: metDate.map { contactDay($0, today: today) } ?? today,
             knows: [], mutualNotes: [:], closeness: 1)
         person.updatedAt = Date()
+        person.gender = Capture.parseGender(note).rawValue
         person.metDateUnknown = person.lifeStage != nil && metDate == nil // the first moment's "today" is not when you met
         context.insert(person)
         for text in Capture.todosOf(draft) { person.addTodo(id: Capture.uid(), text: text) }
@@ -269,11 +270,11 @@ enum PeopleStore {
 
     /// The Edit screen's fields. A blank job / place is stored as "Unknown" / empty like a new person's.
     struct Edits: Equatable {
-        var name: String, job: String, from: String, met: String, lives: String, story: String, closeness: Int?
+        var name: String, job: String, from: String, met: String, lives: String, story: String, closeness: Int?, gender: Gender
         init(_ p: Person) {
             name = p.name; job = p.profession == "Unknown" ? "" : p.profession; from = p.from.city == "Unknown" ? "" : p.from.city
             met = p.met.context ?? p.met.city; lives = p.livesNow.city == "Unknown" ? "" : p.livesNow.city
-            story = p.story; closeness = p.closeness
+            story = p.story; closeness = p.closeness; gender = Gender(rawValue: p.gender) ?? .other
         }
     }
 
@@ -289,6 +290,7 @@ enum PeopleStore {
         if e.met != old.met, t(e.met) != old.met { p.met.context = t(e.met).isEmpty ? nil : t(e.met) }
         if e.story != old.story { p.story = t(e.story) }
         if e.closeness != old.closeness { p.closeness = e.closeness }
+        if e.gender != old.gender { p.gender = e.gender.rawValue }
         p.updatedAt = Date()
         try? context.save()
     }

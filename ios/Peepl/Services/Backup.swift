@@ -14,6 +14,7 @@ struct BackupFile: Codable {
         // version 2; optional so version 1 files still decode
         var updatedAt: String?; var remindEveryDays: Int?; var metDateUnknown: Bool?; var removedItemIds: [String]?; var keyDates: [K]?
         var weakKnows: [String]? // version 2 too: older files have none, so every link is a known one
+        var gender: String? // older files have none: "other"
     }
     struct Counts: Codable { var people: Int; var moments: Int }
     static let currentVersion = 2
@@ -38,7 +39,7 @@ struct BackupFile: Codable {
               moments: p.moments.map { M(id: $0.id, date: $0.date, title: $0.title, text: $0.text, transcript: $0.transcript, seconds: $0.seconds, firstMeeting: $0.firstMeeting) },
               updatedAt: p.updatedAt.map(Self.isoString), remindEveryDays: p.remindEveryDays, metDateUnknown: p.metDateUnknown,
               removedItemIds: p.removedItemIds, keyDates: p.keyDates.map { K(id: $0.id, label: $0.label, month: $0.month, day: $0.day, year: $0.year) },
-              weakKnows: p.weakKnows)
+              weakKnows: p.weakKnows, gender: p.gender)
         }
         exportedAt = ISO8601DateFormatter().string(from: Date())
         counts = Counts(people: self.people.count, moments: self.people.reduce(0) { $0 + $1.moments.count })
@@ -96,7 +97,7 @@ struct BackupFile: Codable {
         p.from = d.from; p.met = d.met; p.livesNow = d.livesNow; p.lifeStage = d.lifeStage; p.lastContacted = d.lastContacted
         p.knows = d.knows; p.mutualNotes = d.mutualNotes; p.closeness = d.closeness
         p.updatedAt = d.updatedAt.flatMap(isoDate); p.remindEveryDays = d.remindEveryDays; p.metDateUnknown = d.metDateUnknown ?? false
-        p.removedItemIds = removed; p.weakKnows = d.weakKnows ?? []
+        p.removedItemIds = removed; p.weakKnows = d.weakKnows ?? []; p.gender = Gender(rawValue: d.gender ?? "")?.rawValue ?? "other"
         let gone = Set(removed)
         Array(p.todos).forEach(context.delete); Array(p.moments).forEach(context.delete); Array(p.keyDates).forEach(context.delete)
         p.todos = d.todos.enumerated().filter { !gone.contains($1.id) }.map { Todo(id: $1.id, text: $1.text, done: $1.done, order: $1.order ?? $0) }

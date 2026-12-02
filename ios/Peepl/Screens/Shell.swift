@@ -210,6 +210,7 @@ struct RootView: View {
     private var showOnboarding: Bool { !onboardingDone && gate.show(context) }
     var body: some View {
         ZStack {
+            GenderSync()
             // page background lives outside the receding container, so it never scales, shifts or dims and reaches every edge
             Group {
                 if nav.tab == .mindmap { Theme.mapGround } else { AuraBackground(light: true) }

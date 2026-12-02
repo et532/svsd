@@ -33,6 +33,12 @@ struct EditPersonView: View {
                             .font(Theme.font(16)).padding(14).pastel(in: RoundedRectangle(cornerRadius: 16)).accessibilityIdentifier("EditStory")
                     }
                     VStack(alignment: .leading, spacing: 6) {
+                        label("Avatar style")
+                        Picker("Avatar style", selection: $f.gender) {
+                            Text("Male").tag(Gender.male); Text("Female").tag(Gender.female); Text("Other").tag(Gender.other)
+                        }.pickerStyle(.segmented).accessibilityIdentifier("EditGender")
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
                         label("Closeness")
                         Picker("Closeness", selection: $f.closeness) {
                             Text("Not set").tag(Int?.none)
