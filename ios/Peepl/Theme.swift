@@ -36,9 +36,9 @@ enum Theme {
 }
 
 extension View {
-    // Native Liquid Glass, standing in for the web app's SVG-filter glass.
+    /// Plain card: the pastel fill with no edge and no shadow. Edged elements (ask bar, inputs, toggle, Settings button) use `pastel(in:)`.
     func glass(_ radius: CGFloat = 20) -> some View {
-        pastel(in: RoundedRectangle(cornerRadius: radius))
+        background { RoundedRectangle(cornerRadius: radius).fill(Theme.surface.opacity(0.92)) }
     }
 
     /// Soft pastel surface (replaces Liquid Glass everywhere): a light lavender-white fill, a faint edge and a soft lavender shadow.

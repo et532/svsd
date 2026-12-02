@@ -30,7 +30,7 @@ struct EditPersonView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         label("Story")
                         TextField("Story", text: $f.story, axis: .vertical).lineLimit(3...8)
-                            .font(Theme.font(16)).padding(14).glass(16).accessibilityIdentifier("EditStory")
+                            .font(Theme.font(16)).padding(14).pastel(in: RoundedRectangle(cornerRadius: 16)).accessibilityIdentifier("EditStory")
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         label("Closeness")
@@ -67,7 +67,7 @@ struct EditPersonView: View {
     private func field(_ title: String, _ text: Binding<String>, id: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             label(title)
-            TextField(title, text: text).font(Theme.font(16)).padding(14).glass(16).accessibilityIdentifier(id)
+            TextField(title, text: text).font(Theme.font(16)).padding(14).pastel(in: RoundedRectangle(cornerRadius: 16)).accessibilityIdentifier(id)
         }
     }
 }

@@ -51,7 +51,7 @@ struct SettingsView: View {
 
     /// A stack of rows in one pastel card, with hairlines between them.
     private func card<C: View>(@ViewBuilder _ rows: () -> C) -> some View {
-        VStack(spacing: 0, content: rows).pastel(in: RoundedRectangle(cornerRadius: 20))
+        VStack(spacing: 0, content: rows).glass(20)
     }
     private func tile(_ symbol: String) -> some View {
         Image(systemName: symbol).font(Theme.font(15, .medium)).foregroundStyle(Theme.ink)

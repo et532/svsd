@@ -37,12 +37,12 @@ struct MomentEditView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
                         label("Title")
-                        TextField("Title", text: $title).font(Theme.font(16)).padding(14).glass(16).accessibilityIdentifier("MomentTitleField")
+                        TextField("Title", text: $title).font(Theme.font(16)).padding(14).pastel(in: RoundedRectangle(cornerRadius: 16)).accessibilityIdentifier("MomentTitleField")
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         label("Note")
                         TextField("Note", text: $note, axis: .vertical).lineLimit(3...8)
-                            .font(Theme.font(16)).padding(14).glass(16).accessibilityIdentifier("MomentNoteField")
+                            .font(Theme.font(16)).padding(14).pastel(in: RoundedRectangle(cornerRadius: 16)).accessibilityIdentifier("MomentNoteField")
                     }
                     HStack {
                         label("Date")

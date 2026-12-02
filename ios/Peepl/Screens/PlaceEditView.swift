@@ -37,7 +37,7 @@ struct PlaceEditView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(field.title).font(Theme.font(13, .medium)).foregroundStyle(Theme.inkMuted)
-                    TextField(field.title, text: $text).font(Theme.font(16)).padding(14).glass(16).accessibilityIdentifier("PlaceField")
+                    TextField(field.title, text: $text).font(Theme.font(16)).padding(14).pastel(in: RoundedRectangle(cornerRadius: 16)).accessibilityIdentifier("PlaceField")
                 }
                 .padding(20)
             }

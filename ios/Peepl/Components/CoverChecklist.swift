@@ -42,7 +42,7 @@ struct CoverChecklist: View {
                 column(Array(CoverRow.allCases.suffix(3)))
             }
         }
-        .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).glass(20)
+        .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).pastel(in: RoundedRectangle(cornerRadius: 20))
         .sensoryFeedback(.impact(weight: .light), trigger: ticked.count) { old, new in old == 0 && new > 0 } // first tick only
     }
 

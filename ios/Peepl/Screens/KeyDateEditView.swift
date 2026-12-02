@@ -43,7 +43,7 @@ struct KeyDateEditView: View {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         caption("Label")
-                        TextField("Birthday, anniversary, …", text: $label).font(Theme.font(16)).padding(14).glass(16).accessibilityIdentifier("KeyDateLabel")
+                        TextField("Birthday, anniversary, …", text: $label).font(Theme.font(16)).padding(14).pastel(in: RoundedRectangle(cornerRadius: 16)).accessibilityIdentifier("KeyDateLabel")
                     }
                     HStack {
                         caption("Date")
