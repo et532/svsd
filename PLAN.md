@@ -531,3 +531,7 @@ Spec: `ONBOARDING.md` (v5, 2026-11-22). iOS only, no account, skippable. 8 steps
 **First release:** I1 to I4, I7, I8. **Not planned:** full address book sync, LinkedIn, calendar import, re-syncing a contact later.
 
 **Open:** a "Tell me about Sam" note saves as a moment today, which starts the nudge clock; confirm that is fine before I6.
+
+## 15. Add-flow bug fixes (2026-12-01, branch `fix/add-flow-bugs`, not pushed)
+
+Shipped and validated: A1 name outlines (bold, sticky, caret follows), A2 create flow + weak partner links (SchemaV3), A3 equal Where tiles + school as Lives now, A4 edge-less cards, B1 tag / to-do rules + Met cut, F1/F2 follow-ups (keyboard test, From guard, no fake Met, VoiceOver label). Reports in `.orchestration/reports/`. Open: merge to main needs the user's OK; UI test failures listed in `DECISIONS.md`; device check pending.

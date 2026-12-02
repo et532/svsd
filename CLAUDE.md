@@ -165,6 +165,8 @@ User's call: rewrite as a native **SwiftUI, iOS 26+** app in `ios/` (the web app
 
 - **Ask bar sized like Bevel's (2026-12-01, user's call):** pill and add button are 62 pt (`AskBar.height`), 21 pt (`AskBar.inset`) from the sides **and** the bottom of the screen (measured from the screen edge, not the safe area), 8 pt apart, so the round ends follow the screen's corners and the bar is narrower than the 16 pt cards.
 
+- **Add-flow fixes (2026-12-01, branch `fix/add-flow-bugs`, not pushed):** names, companies, schools and places in Add are bold + outlined inside the scrolling text itself (`NameNote.swift`; typed field follows the caret; VoiceOver label "Names found: ..."). Sending a new-person note hides the keyboard and shows "Creating ..." (keyboard returns on Add another); a partner in the note ("girlfriend named Christina") becomes a second person with a **weak** mutual link (`Person.weakKnows`, **SchemaV3**, drawn as faint dotted lines on the mindmap; existing links are known; a mentioned-only person shows no Met place). Where tiles are equal height; a student's Lives now is their school. **Cards are edge-less: `.glass()` has no ring or shadow, `.pastel(in:)` keeps the edge** and is for the ask bar, add button, inputs / Composer, Try to cover card, view toggle, Filters pill, Settings and mindmap pill only. **Tags** are interests only, Title Case, only after an interest phrase or tags others have; past events are not to-dos; Met is cut at "and have/has/had/became/become"; an activity never goes into From (`fromGuarded`). Known failing UI tests (also on main) are in `DECISIONS.md`.
+
 ## Orchestration
 
 For multi-part work, orchestration is used via ~/.claude/ORCHESTRATION.md (lead, builder, validator agents; briefs in .orchestration/).

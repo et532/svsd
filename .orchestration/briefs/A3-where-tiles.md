@@ -1,0 +1,9 @@
+# Task A3: Where tiles equal height, looser Lives now
+Owner: lead   Builder: sonnet
+Goal: In ProfileView the From / Met / Lives now tiles are all the same height with room for two lines of value; one-line values use one line. "Lives now" accepts a school, college, city or residence hall ("Vanderbilt", "Vanderbilt University", "EBI" meaning E. Bronson Ingram College, "Hank Ingram House", a dorm). Parsing (Capture.swift lives/from logic and PlaceEditView if it validates) must put Vanderbilt in Lives now when the note says someone studies there, preferring a school if present, else a city. Do not change Met tile logic (do not regress it).
+Files you may touch: ios/Peepl/Screens/ProfileView.swift, PlaceEditView.swift, ios/Peepl/Logic/Capture.swift (lives/school parsing only), Places.swift, tests CaptureTests.swift.
+Do not touch: Theme.swift, Models.swift, NameNote/Composer, AddView, mindmap.
+Acceptance check: unit tests: "Austin Liu is a junior studying Econ at Vanderbilt university ... from California" gives livesNow Vanderbilt (University), from California; places like EBI / Hank Ingram House accepted; build passes; simulator screenshot of a profile with a long value showing equal tile heights.
+Validator should also check: Met parsing tests still pass.
+If blocked: stop and report.
+Base branch: fix/add-flow-bugs (create worktree branch task/A3 from it). iOS app in ios/Peepl. After adding Swift files run `xcodegen generate` in ios/. Simulator: iPhone 18 Pro (already booted). Build: xcodebuild -project Peepl.xcodeproj -scheme Peepl -destination "platform=iOS Simulator,name=iPhone 18 Pro" -derivedDataPath build build. Use a separate -derivedDataPath inside your worktree so parallel builders do not clash. Do NOT touch any physical device. Visual items: simulator screenshot only. Commit on your branch. Never push.

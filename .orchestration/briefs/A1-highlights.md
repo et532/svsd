@@ -1,0 +1,9 @@
+# Task A1: Name highlights bold, sticky, complete
+Owner: lead   Builder: sonnet
+Goal: In Add, every full name (first AND last, e.g. "Austin Liu"), company, school ("Vanderbilt University") and place is outlined; currently only some are (e.g. only "California" and "Christina"). Highlights must be bold text plus the outline border, and sticky: when the composer text scrolls, outlines move with the words (render outlines inside the same scrolling text layout, not a separate overlay; rewrite if needed). The tap-to-fix misheard-name flow must keep working.
+Files you may touch: ios/Peepl/Components/NameNote.swift, Composer.swift, ios/Peepl/Logic/NameFixes.swift, tests in ios/PeeplTests/NameFixesTests.swift. Capture.swift ONLY for detectNames-style name/school/place detection helpers (keep edits minimal; another builder edits the same file).
+Do not touch: Theme.swift, ProfileView.swift, Models.swift, MindmapView.
+Acceptance check: unit test that detection on the note "Austin Liu is a junior studying Econ at Vanderbilt university we met this semester in geology ... from California ... girlfriend named Christina." returns Austin, Liu, Vanderbilt university, California, Christina; build and unit tests pass; simulator screenshot of Add with the note typed showing bold outlines and, if possible, after scroll.
+Validator should also check: standard checks.
+If blocked: stop and report.
+Base branch: fix/add-flow-bugs (create worktree branch task/A1 from it). iOS app in ios/Peepl. After adding Swift files run `xcodegen generate` in ios/. Simulator: iPhone 18 Pro (already booted). Build: xcodebuild -project Peepl.xcodeproj -scheme Peepl -destination "platform=iOS Simulator,name=iPhone 18 Pro" -derivedDataPath build build. Use a separate -derivedDataPath inside your worktree so parallel builders do not clash. Do NOT touch any physical device. Visual items: simulator screenshot only. Commit on your branch. Never push.

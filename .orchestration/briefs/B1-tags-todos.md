@@ -1,0 +1,9 @@
+# Task B1: Tags and to-dos
+Owner: lead   Builder: sonnet
+Goal: Tags are hobbies/interests only and Title Case ("Formula One"). Never tags for role/life stage ("junior studying"). Tag only when the note uses an interest phrase (loves, into, obsessed with, really into, interested in, likes to, likes, enjoys, fan of, plays, and similar) plus tags other people already have. To-dos: "Watch Formula One with Austin" valid; a past event place ("Burger King") must not become a to-do; past activities are moments, not to-dos. Apply to the regex parser (Capture.swift) and the LocalAI prompt/fallback (LocalAI.swift).
+Files you may touch: ios/Peepl/Logic/Capture.swift, ios/Peepl/Logic/LocalAI.swift, ios/PeeplTests/CaptureTests.swift (and LocalAINoteTests if a test breaks legitimately).
+Do not touch: UI files, Models.swift, Theme.swift.
+Acceptance check: CaptureTests fixture with this exact note: "Austin Liu is a junior studying Econ at Vanderbilt university we met this semester in geology and have become really really good friends. He loves Formula One and we watch it together and he is from California. He's born in China was there for six years when he was a kid he can speak Mandarin fluently has a girlfriend named Christina. and today we went to Burger King together." Expected: person Austin Liu; tags == ["Formula One"]; no "junior studying" tag; a to-do about watching Formula One; no Burger King to-do; Christina detected as partner name (weak mutual is created in the Add flow; assert the parser exposes her name); livesNow = Vanderbilt. Full unit tests pass.
+Validator should also check: other tests in CaptureTests/LocalAI* not regressed.
+If blocked: stop and report.
+Base: branch fix/add-flow-bugs (create task/B1 from it). Own -derivedDataPath; own simulator via simctl create, delete after; no physical device. Commit on task/B1.
