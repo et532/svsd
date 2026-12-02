@@ -56,6 +56,7 @@ enum NameFixes {
             let startsSentence = try! NSRegularExpression(pattern: #"^\s*\#(NSRegularExpression.escapedPattern(for: lead))\s+(?:with|at|in|on|for|to|and|of|the|an?)\b"#)
             if startsSentence.firstMatch(in: text, range: nsr(text)) == nil { add(lead) }
         }
+        if group.isEmpty, let lead = Capture.parseLeadName(text), lead.contains(" ") { add(lead) } // a lone first word may just open a sentence
         for p in people {
             let first = String(p.name.split(separator: " ").first ?? "")
             if text.contains(p.name) { add(p.name) } else if !first.isEmpty, has(first, in: text) { add(first) }

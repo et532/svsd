@@ -77,12 +77,12 @@ struct NameNote: View {
             .overlay { Outline(Theme.ink) }
             .onAppear { typing = true }
         } else if !interactive {
-            Text(w.text).font(Theme.font(16)).foregroundStyle(Theme.ink).padding(.horizontal, 3).padding(.vertical, 1)
-                .overlay { Outline(Theme.ink.opacity(0.25)) }
+            Text(w.text).font(Theme.font(16, .semibold)).foregroundStyle(Theme.ink).padding(.horizontal, 3).padding(.vertical, 1)
+                .overlay { Outline(Theme.ink.opacity(0.4)) }
         } else {
             Button { typed = ""; editing = w.id } label: {
-                Text(w.text).font(Theme.font(16)).foregroundStyle(Theme.ink).padding(.horizontal, 3).padding(.vertical, 1)
-                    .overlay { Outline(Theme.ink.opacity(0.25)) }
+                Text(w.text).font(Theme.font(16, .semibold)).foregroundStyle(Theme.ink).padding(.horizontal, 3).padding(.vertical, 1)
+                    .overlay { Outline(Theme.ink.opacity(0.4)) }
             }
             .buttonStyle(PressStyle(scale: 0.95)).accessibilityLabel("Fix the name \(w.text)")
         }
@@ -110,24 +110,36 @@ private struct Outline: View {
 /// Marks a word as part of a name, for `NameOutlines`.
 private struct OutlinedWord: TextAttribute {}
 
-/// Strokes a rounded outline around every marked word and draws no text.
+/// Draws the text, then a rounded outline around every marked word.
 private struct OutlineRenderer: TextRenderer {
     func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
         for line in layout {
-            for run in line where run[OutlinedWord.self] != nil {
-                ctx.stroke(Path(roundedRect: run.typographicBounds.rect.insetBy(dx: -2.5, dy: 0), cornerRadius: 6),
-                           with: .color(Theme.ink.opacity(0.25)), lineWidth: 1)
+            for run in line {
+                ctx.draw(run)
+                if run[OutlinedWord.self] != nil {
+                    ctx.stroke(Path(roundedRect: run.typographicBounds.rect.insetBy(dx: -2.5, dy: 0), cornerRadius: 6),
+                               with: .color(Theme.ink.opacity(0.4)), lineWidth: 1)
+                }
             }
         }
     }
 }
 
-/// The outlines alone, laid out like the text itself: sits under the field while you type (the web's invisible mirror).
+/// The note's text with names in bold and outlined, laid out like the text field it sits under (the field's own text is clear).
+/// Both live in one scroll view, so the outlines move with the words.
 struct NameOutlines: View {
     let text: String
     let people: [any Named]
     // A text field's lines are one font "leading" (1.6 pt for Geist 16) taller than Text's; without it the outlines drift down a line at a time.
     @ScaledMetric(relativeTo: .body) private var leading = 1.6
+
+    /// Bold is wider than regular, which would wrap lines differently from the field; squeeze each bold word back to its regular width.
+    private func kern(_ w: String) -> CGFloat {
+        let size = UIFontMetrics(forTextStyle: .body).scaledValue(for: 16)
+        guard let r = UIFont(name: "Geist-Regular", size: size), let b = UIFont(name: "Geist-SemiBold", size: size), !w.isEmpty else { return 0 }
+        func width(_ f: UIFont) -> CGFloat { (w as NSString).size(withAttributes: [.font: f]).width }
+        return (width(r) - width(b)) / CGFloat(w.count)
+    }
 
     var body: some View {
         let segs = NameFixes.splitNames(text, names: NameFixes.outlines(text, people: people))
@@ -136,12 +148,12 @@ struct NameOutlines: View {
             guard seg.offset % 2 == 1 else { return all + Text(seg.element) }
             // each word of a name is outlined on its own
             return seg.element.split(separator: " ", omittingEmptySubsequences: false).enumerated().reduce(all) {
-                $0 + Text($1.offset > 0 ? " " : "") + Text($1.element).customAttribute(OutlinedWord())
+                $0 + Text($1.offset > 0 ? " " : "")
+                    + Text($1.element).font(Theme.font(16, .semibold)).kerning(kern(String($1.element))).customAttribute(OutlinedWord())
             }
         }
-        .font(Theme.font(16)).lineSpacing(leading).padding(.bottom, leading).foregroundStyle(.clear)
+        .font(Theme.font(16)).lineSpacing(leading).padding(.bottom, leading).foregroundStyle(Theme.ink)
         .textRenderer(OutlineRenderer())
-        .accessibilityElement().accessibilityLabel(names.isEmpty ? "" : "Names found: " + names.joined(separator: ", "))
-        .accessibilityHidden(names.isEmpty)
+        .accessibilityHidden(true)
     }
 }

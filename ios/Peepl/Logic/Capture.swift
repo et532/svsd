@@ -75,7 +75,7 @@ private let roles = "founder co-?founder engineer designer investor researcher m
     .split(separator: " ").map { r in "[\(r.first!.uppercased())\(r.first!)]\(r.dropFirst())s?" }.joined(separator: "|")
 private let companyRx = rx(#"\b(?:\#(roles)|CEO|CTO|PM|[Ww]orks?|[Ww]orking)\s+(?:at|@|for)\s+(?:the\s+)?([A-Z][\w&'-]*(?:\s+[A-Z][\w&'-]*)*)"#)
 private let cap = #"[A-Z][\w&'-]*"#
-private let schoolRx1 = rx(#"\b((?:\#(cap)\s+){0,2}(?:University|College|Institute)(?:\s+of\s+\#(cap)(?:\s+\#(cap))*)?)"#)
+private let schoolRx1 = rx(#"\b((?:\#(cap)\s+){0,2}(?:University|College|Institute)(?:\s+of\s+\#(cap)(?:\s+\#(cap))*)?|(?:\#(cap)\s+){1,2}(?:university|college|institute)\b)"#)
 private let schoolRx2 = rx(#"\b(?:[Ss]tudied|[Ss]tudies|[Ss]tudying|[Gg]raduated|[Gg]raduate|[Gg]rad|[Aa]ttended|[Aa]ttends|[Aa]ttending|[Aa]lum(?:ni|nus)?|[Ss]tudent)\s+(?:at|from|of)\s+(\#(cap)(?:\s+\#(cap))*)"#)
 private let momentWords = rx(#"\b(caught up|catch up|grabbed|hung out|hang out|talked|chatted|ran into|bumped into|saw|had (?:coffee|lunch|dinner)|over coffee)\b"#, .caseInsensitive)
 private let notSurname = rx(#"^(?:I|I'm|I've|And|The|A|An|At|In|On|For|About|From|To|With|Then|But|So|Today|Yesterday|Tonight|Tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December)$"#)
@@ -160,6 +160,9 @@ enum Capture {
     static func parseSchool(_ text: String) -> String? {
         grp(first(schoolRx1, text), 1, text) ?? grp(first(schoolRx2, text), 1, text)
     }
+
+    /// The name a note opens with ("Austin Liu is a junior..."), even when "named Christina" comes later.
+    static func parseLeadName(_ text: String) -> String? { let t = trim(text); return grp(first(nameRx2, t), 1, t) }
 
     static func parseFrom(_ text: String) -> String? { grp(first(fromRx, text), 1, text) }
 

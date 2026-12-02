@@ -181,21 +181,26 @@ struct Composer: View {
             capped { note(NameNote(text: $text, fixed: $voice.fixed, people: people) { plain = true; focused = true }) }
                 .defaultScrollAnchor(.bottom, for: .initialOffset) // opens at the end of the note, then stays where you put it
         } else {
-            TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Theme.inkMuted), axis: .vertical)
-                .font(Theme.font(16)).foregroundStyle(Theme.ink)
-                .accessibilityIdentifier("composer")
-                .lineLimit(1...6).focused($focused) // 6 lines ≈ the web's 144 pt cap; a maxHeight frame made it greedy
-                // names outlined as you type. shortcut: past 6 lines the outlines follow the end of the note only
-                // (bottom-aligned), so they drift if you scroll back up; needs a real text view to track scrolling.
-                .background {
-                    if let people, !text.isEmpty {
-                        Color.clear.overlay(alignment: .bottomLeading) {
-                            NameOutlines(text: text, people: people).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
-                        }
-                        .padding(.horizontal, -4).clipped() // 4 pt of room for an outline at the start of a line
+            // With names to outline, the typed words are drawn by NameOutlines (bold + outline) and the field's own text is
+            // clear; both sit in one scroll view so they move together. Without people it is a plain field.
+            if let people {
+                ScrollView {
+                    ZStack(alignment: .topLeading) {
+                        if !text.isEmpty { NameOutlines(text: text, people: people).frame(maxWidth: .infinity, alignment: .leading) }
+                        TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Theme.inkMuted), axis: .vertical)
+                            .font(Theme.font(16)).foregroundStyle(.clear).tint(Theme.ink)
+                            .accessibilityIdentifier("composer").focused($focused)
                     }
+                    .padding(.vertical, 9).padding(.leading, Self.textInset).frame(minHeight: Self.button)
                 }
-                .padding(.vertical, 9).padding(.leading, Self.textInset).frame(minHeight: Self.button)
+                .frame(maxHeight: 144).fixedSize(horizontal: false, vertical: true)
+            } else {
+                TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Theme.inkMuted), axis: .vertical)
+                    .font(Theme.font(16)).foregroundStyle(Theme.ink)
+                    .accessibilityIdentifier("composer")
+                    .lineLimit(1...6).focused($focused) // 6 lines ≈ the web's 144 pt cap; a maxHeight frame made it greedy
+                    .padding(.vertical, 9).padding(.leading, Self.textInset).frame(minHeight: Self.button)
+            }
         }
     }
 }
