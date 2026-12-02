@@ -16,6 +16,16 @@ final class CaptureTests: XCTestCase {
         for (k, v) in want { XCTAssertEqual(got[k] ?? nil, v, k, file: file, line: line) }
     }
 
+    func testAustinTagsAndTodos() {
+        let d = parse("Austin Liu is a junior studying Econ at Vanderbilt university we met this semester in geology and have become really really good friends. He loves Formula One and we watch it together and he is from California. He's born in China was there for six years when he was a kid he can speak Mandarin fluently has a girlfriend named Christina. and today we went to Burger King together.")
+        XCTAssertEqual(d.name, "Austin Liu")
+        XCTAssertEqual(Capture.tagsOf(d), ["Formula One"])
+        XCTAssertEqual(Capture.todosOf(d), ["Watch Formula One with Austin"])
+        XCTAssertEqual(Capture.partnerName("He can speak Mandarin fluently has a girlfriend named Christina. and today"), "Christina")
+        XCTAssertEqual(d.lives, "Vanderbilt University")
+        XCTAssertEqual(Capture.tagsOf(parse("Met Sam, a designer at Kiln.")), []) // no interest phrase, no tag
+    }
+
     func testStudentLivesAtSchool() {
         let d = parse("Austin Liu is a junior studying Econ at Vanderbilt university. He's from California. Met him at a party.")
         check(d, ["name": "Austin Liu", "from": "California", "lives": "Vanderbilt University"])

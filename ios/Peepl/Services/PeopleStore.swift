@@ -56,7 +56,7 @@ enum PeopleStore {
         let person = Person(
             id: id, name: name, context: draft.context ?? "unsorted", alsoContext: nil,
             profession: Capture.professionOf(draft), story: note.trimmingCharacters(in: .whitespacesAndNewlines),
-            tags: Capture.tagsOf(draft), from: Capture.place(draft.from, fallback: "Unknown"), met: met,
+            tags: Capture.tagsOf(draft, known: all.flatMap(\.tags)), from: Capture.place(draft.from, fallback: "Unknown"), met: met,
             livesNow: Capture.place(draft.lives, fallback: "Unknown"), lifeStage: Capture.parseLifeStage(note),
             lastContacted: metDate.map { contactDay($0, today: today) } ?? today,
             knows: [], mutualNotes: [:], closeness: 1)
@@ -186,8 +186,7 @@ enum PeopleStore {
     /// Adds a tag (lowercased) unless the person has it. Returns whether it was added.
     @discardableResult
     static func addTag(_ tag: String, to person: Person, in context: ModelContext) -> Bool {
-        let tag = tag.lowercased()
-        guard !person.tags.contains(tag) else { return false }
+        guard !person.tags.contains(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }) else { return false }
         person.tags.append(tag)
         person.updatedAt = Date()
         try? context.save()
