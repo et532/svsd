@@ -458,5 +458,10 @@ final class MindmapModel {
         return .some(id)
     }
 
+    /// How far the finger has moved since it went down (a long press only counts while this stays small).
+    var touchTravel: Double { touching ? travel : .infinity }
+    /// A long press took the touch: end it without the tap's select / fly-to.
+    func cancelTouch() { touching = false; if let g = grab { graph.nodes[g].pinned = false }; grab = nil }
+
     func pinchBegan() { pinched = true; overLimit = false; if let g = grab { graph.nodes[g].pinned = false; grab = nil } }
 }

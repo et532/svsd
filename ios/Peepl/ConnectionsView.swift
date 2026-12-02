@@ -8,7 +8,9 @@ struct ConnectionsView: View {
     @Query(sort: \Person.name) private var allPeople: [Person]
     @State private var sort = Sort.nameAZ
     @State private var snoozed = Nudges.load()
-    @State private var intro = true   // the first-load stagger plays once, not on every scroll or filter change
+    @State private var deleting: Person?
+    @State private var intro: Bool   // the first-load stagger plays once, not on every scroll or filter change
+    init(intro: Bool = true) { _intro = State(initialValue: intro) }
     @Environment(\.accessibilityReduceMotion) private var reduce
     private enum Sort: String, CaseIterable {
         case nameAZ = "Name A–Z", nameZA = "Name Z–A", location = "Location", job = "Job", recent = "Recently in touch"
@@ -40,6 +42,12 @@ struct ConnectionsView: View {
     }
     private func when(_ n: Int) -> String { n == 0 ? "Today" : n == 1 ? "Tomorrow" : "In \(n) days" }
 
+    @ViewBuilder private func menu(_ p: Person) -> some View {
+        Button { nav.open(p.id, from: .zero) } label: { Label("Open profile", systemImage: "person.crop.circle") }
+        Button { PersonActions.talked(p, nav: nav, context: context) } label: { Label("Mark talked today", systemImage: "checkmark.circle") }
+        Button(role: .destructive) { deleting = p } label: { Label("Delete", systemImage: "trash") }
+    }
+
     var body: some View {
         let dueAll = self.dueAll, people = visible(allPeople), coming = self.coming
         let dueIds = Set(dueAll.map(\.id)), reachVisible = nav.showFilter == nil && !dueAll.isEmpty
@@ -70,6 +78,7 @@ struct ConnectionsView: View {
                             ForEach(coming, id: \.date.id) { u in
                                 let p = u.date.person!
                                 ProfileLink(id: p.id) { ComingRow(person: p, label: u.date.label, when: when(u.days)) }
+                                    .contextMenu { menu(p) }
                                     .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
                                     .accessibilityLabel("\(p.name), \(u.date.label), \(when(u.days).lowercased())")
                                     .accessibilityIdentifier("ComingUp-\(u.date.label)")
@@ -81,13 +90,13 @@ struct ConnectionsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Reach out").font(Theme.font(13, .medium)).foregroundStyle(Theme.inkMuted).padding(.leading, 4)
                             ForEach(dueAll.prefix(5), id: \.id) { p in
-                                ProfileLink(id: p.id) { Row(person: p, due: true) }
+                                ProfileLink(id: p.id) { Row(person: p, due: true) }.contextMenu { menu(p) }
                             }
                         }
                         .padding(.bottom, 8)
                     }
                     ForEach(Array(people.enumerated()), id: \.element.id) { i, p in
-                        let row = ProfileLink(id: p.id) { Row(person: p, due: dueIds.contains(p.id)) }
+                        let row = ProfileLink(id: p.id) { Row(person: p, due: dueIds.contains(p.id)) }.contextMenu { menu(p) }
                         if intro && i < 10 { row.appear(i) } else { row }
                     }
                 }
@@ -113,6 +122,7 @@ struct ConnectionsView: View {
             }
             .padding(.top, 27).padding(.bottom, 18)
             .ignoresSafeArea(.keyboard)
+            .deleteDialog($deleting, everyone: allPeople)
     }
 }
 

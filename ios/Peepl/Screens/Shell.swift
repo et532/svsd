@@ -119,6 +119,69 @@ struct RootView: View {
     private var depth: CGFloat { nav.layers.last?.isProfile == true ? 1 - nav.dragProgress : 0 }
 
     @State private var showSettings = false
+    /// Tab swipe: the finger's sideways travel, and whether both pages are mounted (during a swipe and its settle) so the next
+    /// page really slides in from its side instead of appearing.
+    @State private var tabDrag: CGFloat = 0
+    @State private var bothPages = false
+    @State private var settleTask: Task<Void, Never>?
+    static let edgeWidth: CGFloat = 32 // the swipe strips at both screen edges; nothing under them can be tapped
+    private var screenW: CGFloat { UIScreen.main.bounds.width }
+    private func other(_ t: Tab) -> Tab { t == .mindmap ? .connections : .mindmap }
+    private func pageOffset(_ t: Tab) -> CGFloat { (t == nav.tab ? 0 : t == .mindmap ? -screenW : screenW) + tabDrag }
+    @ViewBuilder private func page(_ t: Tab) -> some View {
+        switch t {
+        case .mindmap: MindmapView()
+        case .connections: ConnectionsView(intro: !bothPages) // no stagger while it slides in
+        }
+    }
+    /// Switch tabs with both pages mounted so the old one slides out and the new one in.
+    private func slide(to t: Tab, dragged: Bool = false) {
+        guard t != nav.tab else { return }
+        nav.focus = nil
+        settleTask?.cancel()
+        bothPages = true
+        let go = {
+            withAnimation(Motion.animation(Motion.smooth, reduce: reduce)) { nav.tab = t; tabDrag = 0 }
+            settleTask = Task { try? await Task.sleep(for: .milliseconds(650)); if !Task.isCancelled { bothPages = false } }
+        }
+        if dragged { go() } else { DispatchQueue.main.async(execute: go) } // one frame to mount the other page first
+    }
+    private var pages: some View {
+        ZStack {
+            ForEach(bothPages ? [nav.tab, other(nav.tab)] : [nav.tab], id: \.self) { t in
+                page(t).offset(x: pageOffset(t)).transition(.opacity)
+            }
+        }
+        .animation(Motion.animation(Motion.smooth, reduce: reduce), value: nav.tab)
+    }
+    @ViewBuilder private var edgeStrips: some View {
+        if nav.layers.isEmpty && !showOnboarding {
+            HStack {
+                Color.clear.frame(width: Self.edgeWidth).contentShape(Rectangle()).gesture(edgeSwipe(.mindmap))
+                Spacer(minLength: 0).allowsHitTesting(false)
+                Color.clear.frame(width: Self.edgeWidth).contentShape(Rectangle()).gesture(edgeSwipe(.connections))
+            }
+            .accessibilityHidden(true)
+        }
+    }
+    private func edgeSwipe(_ side: Tab) -> some Gesture { // side: the tab this edge brings in
+        DragGesture(minimumDistance: 6, coordinateSpace: .global)
+            .onChanged { v in
+                guard nav.layers.isEmpty, !showOnboarding, nav.tab != side else { return }
+                if !bothPages { guard abs(v.translation.width) > abs(v.translation.height) else { return }; settleTask?.cancel(); bothPages = true }
+                tabDrag = side == .mindmap ? min(max(0, v.translation.width), screenW) : max(min(0, v.translation.width), -screenW)
+            }
+            .onEnded { v in
+                guard nav.layers.isEmpty, !showOnboarding, nav.tab != side, bothPages else { return }
+                let dx = side == .mindmap ? v.translation.width : -v.translation.width
+                let flick = side == .mindmap ? v.predictedEndTranslation.width : -v.predictedEndTranslation.width
+                if dx > screenW * 0.33 || flick > screenW * 0.6 { slide(to: side, dragged: true) }
+                else {
+                    withAnimation(Motion.animation(Motion.smooth, reduce: reduce)) { tabDrag = 0 }
+                    settleTask = Task { try? await Task.sleep(for: .milliseconds(450)); if !Task.isCancelled { bothPages = false } }
+                }
+            }
+    }
     @State private var gate = OnboardingGate()
     @State private var onboardingDone = false
     @State private var coach = false
@@ -155,18 +218,10 @@ struct RootView: View {
             .animation(Motion.animation(Motion.smooth, reduce: reduce), value: nav.tab)
             // Depth: with a profile on top, everything under it recedes (Add / Find use the circle reveal instead).
             ZStack {
-            Group {
-                switch nav.tab {
-                case .mindmap:
-                    MindmapView().transition(.opacity)
-                case .connections:
-                    ConnectionsView().transition(.opacity)
-                }
-            }
-            .animation(Motion.animation(Motion.smooth, reduce: reduce), value: nav.tab)
+            pages
             VStack {
                 HStack {
-                    TopControls(tab: Binding(get: { nav.tab }, set: { nav.focus = nil; nav.tab = $0 }))
+                    TopControls(tab: Binding(get: { nav.tab }, set: { slide(to: $0) }))
                     Spacer()
                     if nav.tab == .connections { SettingsButton { showSettings = true }.transition(.opacity) }
                 }
@@ -176,15 +231,9 @@ struct RootView: View {
             .sheet(isPresented: $showSettings) { SettingsView().presentationDetents([.medium, .large]) }
             VStack { Spacer(); AskBar() }.ignoresSafeArea(edges: .bottom) // measured from the screen edge; also stays put under Add / Find instead of riding the keyboard
             }
-            // swipe in from the left edge for Mindmap, from the right edge for Connections (only with nothing open on top)
-            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { v in
-                let w = UIScreen.main.bounds.width, dx = v.translation.width, dy = v.translation.height
-                guard nav.layers.isEmpty, !showOnboarding, abs(dx) > 60, abs(dx) > abs(dy) * 1.5 else { return }
-                let to: Tab? = v.startLocation.x < 28 && dx > 0 ? .mindmap : v.startLocation.x > w - 28 && dx < 0 ? .connections : nil
-                guard let to, to != nav.tab else { return }
-                nav.focus = nil
-                withAnimation(Motion.animation(Motion.pop, reduce: reduce)) { nav.tab = to }
-            })
+            // swipe in from the left edge for Mindmap, from the right edge for Connections (only with nothing open on top). The strips sit
+            // over the pages, so a swipe that starts there can't tap or open whoever is underneath; the page follows the finger.
+            edgeStrips
             // the mindmap's orbs are drawn in its Canvas inside this container, so it must not scale or shift there (an edge would show); Connections' ground is separate
             // drawing only, as in GrowTransition: scaleEffect / offset are seen by layout, so the list and the ask bar's gradient
             // lost the bottom safe area the moment they moved and ended in a hard line above the home indicator

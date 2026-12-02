@@ -169,6 +169,8 @@ User's call: rewrite as a native **SwiftUI, iOS 26+** app in `ios/` (the web app
 
 - **Performance rules (2026-12-02, `PERF-AUDIT.md`; iOS):** never read a computed property that walks every person (`Nudges.due`, sorting, filtering) inside a `ForEach` row or more than once per body: compute it once at the top of `body`. Never build a `DateFormatter` / `NSRegularExpression` in a function that runs per row, per frame or per keystroke (use `Capture.dayFormatter`, static regexes, cached `NameFixes.word`). Probes: `PeeplTests/PerfTests.swift` prints `PERF` lines.
 
+- **Tab swipe and long press (2026-12-02, user's call, iOS):** two 32 pt strips over both screen edges (`RootView.edgeWidth`, `edgeStrips` in `Shell.swift`) own the Mindmap / Connections swipe, so a swipe that starts there can never tap a row or dot under it; the page follows the finger and the other page slides in from its side (both are mounted only during the swipe, `bothPages`; Connections skips its stagger then, `ConnectionsView(intro:)`). Toolbar taps slide the same way. **Long press** on a Connections row (context menu) or a mindmap dot (after 0.5 s still, confirmation dialog): Open profile, Mark talked today, Delete (confirmed, with Undo) in `Components/PersonMenu.swift`. Checked on the Simulator only; not on a device.
+
 ## Orchestration
 
 For multi-part work, orchestration is used via ~/.claude/ORCHESTRATION.md (lead, builder, validator agents; briefs in .orchestration/).

@@ -20,6 +20,11 @@ struct MindmapView: View {
     @State private var pillWidth: CGFloat = 0
     @State private var limitHits = 0
     @State private var plops = 0
+    @Environment(\.modelContext) private var context
+    @State private var pressTask: Task<Void, Never>?
+    @State private var pressed = false           // this touch became a long press: its lift is not a tap
+    @State private var menuPerson: Person?
+    @State private var deleting: Person?
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     private func sync() {
@@ -57,6 +62,15 @@ struct MindmapView: View {
             map
             VStack { HStack { Spacer(); MindmapFilters(selection: $groupBy) }.padding(.horizontal, 16); Spacer() }
         }
+        .sensoryFeedback(.impact(weight: .medium), trigger: menuPerson?.id)
+        .confirmationDialog(menuPerson?.name ?? "", isPresented: Binding(get: { menuPerson != nil }, set: { if !$0 { menuPerson = nil } }), titleVisibility: .visible) {
+            if let p = menuPerson {
+                Button("Open profile") { nav.open(p.id, from: .zero) }
+                Button("Mark talked today") { PersonActions.talked(p, nav: nav, context: context) }
+                Button("Delete person", role: .destructive) { Task { try? await Task.sleep(for: .milliseconds(450)); deleting = p } }
+            }
+        }
+        .deleteDialog($deleting, everyone: allPeople)
         .sensoryFeedback(.selection, trigger: selectedId)
         .sensoryFeedback(.selection, trigger: groupBy)
         .sensoryFeedback(.impact(weight: .light), trigger: limitHits)
@@ -109,12 +123,25 @@ struct MindmapView: View {
         .ignoresSafeArea()
     }
 
-    private func startsAtEdge(_ v: DragGesture.Value) -> Bool { v.startLocation.x < 28 || v.startLocation.x > size.width - 28 }
+    private func startsAtEdge(_ v: DragGesture.Value) -> Bool { v.startLocation.x < RootView.edgeWidth || v.startLocation.x > size.width - RootView.edgeWidth }
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 0)
-            .onChanged { v in if !pinching, !startsAtEdge(v) { model.touchMoved(v.location, size: size) }; paused = false }
+            .onChanged { v in
+                if !pinching, !startsAtEdge(v) { model.touchMoved(v.location, size: size) }
+                paused = false
+                if pressTask == nil, !pinching, !startsAtEdge(v) { // hold still on someone: their menu
+                    pressTask = Task {
+                        try? await Task.sleep(for: .milliseconds(500))
+                        guard !Task.isCancelled, !pinching, model.touchTravel <= 6, let id = model.hit(v.startLocation, size: size),
+                              let p = people.first(where: { $0.id == id }) else { return }
+                        pressed = true; model.cancelTouch(); menuPerson = p
+                    }
+                }
+            }
             .onEnded { v in
+                pressTask?.cancel(); pressTask = nil
+                if pressed { pressed = false; return }
                 if startsAtEdge(v) { return } // a swipe in from the screen edge switches tabs (Shell); it must not pan the map
                 if let tap = model.touchEnded(v.location, size: size) { selectedId = tap }
                 paused = false
