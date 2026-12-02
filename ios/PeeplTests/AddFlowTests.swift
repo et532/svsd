@@ -36,6 +36,13 @@ final class AddFlowTests: XCTestCase {
         XCTAssertNil(Capture.partnerName("Met Sam, a partner at Kiln"))
         XCTAssertNil(Capture.partnerName("Met Sam at a bar"))
     }
+    @MainActor func testPartnerRowShowsNoFakePlace() async throws {
+        let ctx = ModelContext(try makeContainer())
+        let note = "Met Austin Liu at the climbing gym. He is a designer, girlfriend named Christina."
+        let austin = PeopleStore.createPerson(Capture.parsePerson(note, people: []), note: note, in: ctx)
+        let c = try XCTUnwrap(PeopleStore.createPartner(of: austin, note: note, in: ctx))
+        XCTAssertEqual(c.met.context, "Somewhere"); XCTAssertFalse(c.subtitle.contains("Somewhere")); XCTAssertEqual(c.subtitle, "")
+    }
     @MainActor func testPartnerBecomesWeakMutual() async throws {
         let ctx = ModelContext(try makeContainer())
         let note = "Met Austin Liu at the climbing gym. He is a designer, girlfriend named Christina."

@@ -25,6 +25,15 @@ struct Draft: Equatable {
         d.what = ai.what ?? what; d.learned = ai.learned ?? learned; d.knows = ai.knows ?? knows
         d.knowsIds = ai.knowsIds.isEmpty ? knowsIds : ai.knowsIds
         d.context = ai.context ?? context
+        return d.fromGuarded
+    }
+
+    /// Where you met ("climbing", the climbing gym) is never where they are from.
+    var fromGuarded: Draft {
+        var d = self
+        guard let f = from?.trimmingCharacters(in: .whitespaces).lowercased(), !f.isEmpty else { return d }
+        let m = (met ?? "").lowercased()
+        if f == m || (!m.isEmpty && m.contains(f)) || (f.hasSuffix("ing") && from?.first?.isLowercase == true) { d.from = nil }
         return d
     }
 }
@@ -242,7 +251,7 @@ enum Capture {
 
         let m = "\(out.met ?? "") \(t)"
         out.context = test(workRx, m) ? "work" : test(socialRx, m) ? "social" : test(communityRx, m) ? "community" : test(familyRx, m) ? "family" : "unsorted"
-        return out
+        return out.fromGuarded
     }
 
     /// First sentence is what happened, a sentence with an action word is the follow-up, the next other one is new.

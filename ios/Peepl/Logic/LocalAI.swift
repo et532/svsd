@@ -245,7 +245,7 @@ enum LocalAI {
             if r.range(of: #"^(?:loves?|likes?|enjoys?|into|plays?|climbs?|runs?|collects?|obsessed|passionate)\b"#, options: [.regularExpression, .caseInsensitive]) == nil { r = cut44("Loves \(r)") }
             d.remember = r
         }
-        return d
+        return d.fromGuarded
     }
 
     #if canImport(FoundationModels)

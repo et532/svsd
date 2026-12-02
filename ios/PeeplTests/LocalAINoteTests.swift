@@ -12,6 +12,14 @@ final class LocalAINoteTests: XCTestCase {
         XCTAssertEqual(d.lives, "Queens"); XCTAssertEqual(d.does, "designer")
     }
 
+    func testMetActivityNeverFrom() {
+        let n = "Met Austin Liu climbing. He is a student."
+        XCTAssertNil(LocalAI.validated(.init(name: "Austin Liu", from: "climbing", met: "climbing"), note: n).from)
+        XCTAssertNil(LocalAI.validated(.init(name: "Austin Liu", from: "climbing"), note: n).from)
+        XCTAssertEqual(LocalAI.validated(.init(name: "Austin Liu", from: "Beijing"), note: "Met Austin Liu, from Beijing.").from, "Beijing")
+        XCTAssertNil(Draft(from: "climbing", met: "climbing gym").merged(with: Draft()).from)
+    }
+
     func testLiteralFieldsKept() {
         let d = LocalAI.validated(.init(name: "maya chen", company: "Kiln", from: "Bogota", met: "at the Kiln pottery night", interest: "pottery"), note: note)
         XCTAssertEqual(d.name, "maya chen"); XCTAssertEqual(d.company, "Kiln"); XCTAssertEqual(d.from, "Bogota")

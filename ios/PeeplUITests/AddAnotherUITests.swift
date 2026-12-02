@@ -19,10 +19,10 @@ final class AddAnotherUITests: XCTestCase {
         XCTAssertTrue(another.waitForExistence(timeout: 30))
         XCTAssertTrue(app.buttons["openProfile"].exists)
         XCTAssertFalse(app.staticTexts["1 added"].exists, "the count starts at the second save")
-        XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard stays up")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "a sent new-person note drops the keyboard")
         another.tap()
         XCTAssertTrue(app.staticTexts["Tell me about a new person or moment"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.keyboards.firstMatch.exists, "still up after Add another")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Add another brings the keyboard back")
 
         field.typeText("Met Priya Nair at a pottery class, she is a nurse.")
         XCTAssertEqual(field.value as? String, "Met Priya Nair at a pottery class, she is a nurse.", "only the new note is in the box")

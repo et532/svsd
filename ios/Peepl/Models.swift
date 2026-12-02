@@ -236,7 +236,7 @@ extension SchemaV3 {
         var firstName: String { name.split(separator: " ").first.map(String.init) ?? name }
         /// "job · city", without the parts a new person doesn't have yet.
         var subtitle: String {
-            let known = { (s: String) in !s.isEmpty && s != "Unknown" }
+            let known = { (s: String) in !s.isEmpty && s != "Unknown" && s != "Somewhere" } // "Somewhere" is the placeholder for no place
             let main = [profession, livesNow.city].filter(known).joined(separator: " · ")
             if !main.isEmpty { return main }
             // no job or city yet: say where they are from or where you met, so a row is never blank
