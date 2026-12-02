@@ -13,9 +13,17 @@ enum NameFixes {
 
     private static func nsr(_ s: String) -> NSRange { NSRange(s.startIndex..., in: s) }
     /// The name as a whole word, for any alphabet ("Tomás": a plain \b would not see the end of the á).
+    /// Compiled once per name: the Add box asks about every saved person on every keystroke, and compiling cost ~0.3 ms each.
     private static func word(_ name: String) -> NSRegularExpression {
-        try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}_])\#(NSRegularExpression.escapedPattern(for: name))(?![\p{L}\p{N}_])"#, options: .caseInsensitive)
+        wordLock.lock(); defer { wordLock.unlock() }
+        if let re = wordCache[name] { return re }
+        let re = try! NSRegularExpression(pattern: #"(?<![\p{L}\p{N}_])\#(NSRegularExpression.escapedPattern(for: name))(?![\p{L}\p{N}_])"#, options: .caseInsensitive)
+        if wordCache.count > 2000 { wordCache.removeAll() }
+        wordCache[name] = re
+        return re
     }
+    nonisolated(unsafe) private static var wordCache: [String: NSRegularExpression] = [:]
+    private static let wordLock = NSLock()
     private static func has(_ name: String, in s: String) -> Bool { word(name).firstMatch(in: s, range: nsr(s)) != nil }
 
     static func replaceName(_ text: String, from: String, to: String) -> String {
@@ -45,6 +53,9 @@ enum NameFixes {
         return (text, fixed)
     }
 
+    private static let fullNameRx = try! NSRegularExpression(pattern: #"\b(?:with|met|meet|named|called|and)\s+(\p{Lu}[\p{L}'-]+\s+\p{Lu}[\p{L}'-]+)"#)
+    private static let schoolRx = try! NSRegularExpression(pattern: #"\b(?:\p{Lu}[\p{L}'-]+\s+(?:University|College|Institute)|(?:University|College) of\s+\p{Lu}[\p{L}'-]+)"#, options: .caseInsensitive)
+
     /// Names in a note: the new person capture reads, plus anyone you know (full name if said, else first name).
     static func detectNames(_ text: String, people: [any Named]) -> [String] {
         var out: [String] = []
@@ -59,8 +70,7 @@ enum NameFixes {
         }
         if let lead = Capture.parseLeadName(text), lead.contains(" ") { add(lead) } // a lone first word may just open a sentence
         // any full name after with / met / named...: "hiking with Maria Gomez at Stanford"
-        let fullName = try! NSRegularExpression(pattern: #"\b(?:with|met|meet|named|called|and)\s+(\p{Lu}[\p{L}'-]+\s+\p{Lu}[\p{L}'-]+)"#)
-        for m in fullName.matches(in: text, range: nsr(text)) { if let r = Range(m.range(at: 1), in: text) { add(String(text[r])) } }
+        for m in fullNameRx.matches(in: text, range: nsr(text)) { if let r = Range(m.range(at: 1), in: text) { add(String(text[r])) } }
         for p in people {
             let first = String(p.name.split(separator: " ").first ?? "")
             if text.contains(p.name) { add(p.name) } else if !first.isEmpty, has(first, in: text) { add(first) }
@@ -104,8 +114,7 @@ enum NameFixes {
 
     /// Every "Stanford University" / "University of Michigan" in the note (parseSchool finds only the first).
     private static func otherSchools(_ text: String) -> [String] {
-        let re = try! NSRegularExpression(pattern: #"\b(?:\p{Lu}[\p{L}'-]+\s+(?:University|College|Institute)|(?:University|College) of\s+\p{Lu}[\p{L}'-]+)"#, options: .caseInsensitive)
-        return re.matches(in: text, range: nsr(text)).compactMap { Range($0.range, in: text).map { String(text[$0]) } }
+        return schoolRx.matches(in: text, range: nsr(text)).compactMap { Range($0.range, in: text).map { String(text[$0]) } }
     }
 
     /// What the Composer outlines: detectNames + company, school, from, lives (in that order, no duplicates).

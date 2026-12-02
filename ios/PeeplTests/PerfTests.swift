@@ -73,3 +73,15 @@ extension PerfTests {
         XCTAssertEqual(Nudges.daysSince("2026-03-01T10:00", today: "2026-03-11"), 10) // only the first 10 characters count
     }
 }
+
+extension PerfTests {
+    /// What the Add box does per keystroke (NameNote body + parse) with 200 people saved.
+    func testAddKeystrokeWork() throws {
+        let all = try people()
+        let named: [any Named] = all
+        let note = "Met Sam Rivera at a pickleball meetup in Brooklyn last night. He's a product designer at Kiln, grew up in Austin and now lives in Queens. Studied at Vanderbilt University. Loves trail running and wants to train for a half marathon. Owe him an intro to Maya Chen. Great energy, want to catch up over coffee soon."
+        _ = time("NameFixes.outlines (400-char note, 200 people)") { _ = NameFixes.outlines(note, people: named) }
+        _ = time("Capture.parsePerson (same note)") { _ = Capture.parsePerson(note, people: named) }
+        _ = time("PersonInfo.init x200 (Find: people.map(PersonInfo.init))") { _ = all.map(PersonInfo.init) }
+    }
+}
