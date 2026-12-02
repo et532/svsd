@@ -13,7 +13,7 @@ struct ConnectionsView: View {
     private enum Sort: String, CaseIterable {
         case nameAZ = "Name A–Z", nameZA = "Name Z–A", location = "Location", job = "Job", recent = "Recently in touch"
     }
-    private var people: [Person] {
+    private func visible(_ allPeople: [Person]) -> [Person] {
         var list = allPeople
         if let f = nav.showFilter { let ids = Set(f.ids); list = list.filter { ids.contains($0.id) } }
         func by(_ key: (Person) -> String) -> [Person] {
@@ -32,17 +32,17 @@ struct ConnectionsView: View {
         }
     }
 
+    // Each of these walks every person (due: parses two dates each), so body computes them once and passes them down;
+    // a computed property read per row made one Connections refresh cost seconds (PERF-AUDIT.md).
     private var dueAll: [Person] { Nudges.due(allPeople, today: Capture.today(), snoozed: snoozed) }
-    private var dueIds: Set<String> { Set(dueAll.map(\.id)) }
-
     private var coming: [KeyDates.Upcoming] {
         nav.showFilter == nil ? KeyDates.comingUp(allPeople.flatMap(\.keyDates), today: Date()).filter { $0.date.person != nil } : []
     }
     private func when(_ n: Int) -> String { n == 0 ? "Today" : n == 1 ? "Tomorrow" : "In \(n) days" }
 
-    private var reachVisible: Bool { nav.showFilter == nil && !dueAll.isEmpty }
-
     var body: some View {
+        let dueAll = self.dueAll, people = visible(allPeople), coming = self.coming
+        let dueIds = Set(dueAll.map(\.id)), reachVisible = nav.showFilter == nil && !dueAll.isEmpty
         ScrollView {
                 LazyVStack(spacing: 8) {
                     HStack {

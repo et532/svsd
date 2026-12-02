@@ -14,17 +14,26 @@ enum Nudges {
         switch p.remindEveryDays { case nil: threshold(p.closeness); case 0: nil; case let d?: d }
     }
 
-    private static var formatter: DateFormatter {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
-        return f
+    private static var formatter: DateFormatter { Capture.dayFormatter }
+
+    /// Days since 1970-01-01 of a "yyyy-MM-dd" (first 10 characters), or nil if it is not a real date. Plain arithmetic: the
+    /// DateFormatter + Calendar version cost ~0.05 ms a call, which added up to 20 ms for a 200-person list.
+    static func dayNumber(_ iso: String) -> Int? {
+        let u = Array(iso.utf8.prefix(10))
+        guard u.count == 10, u[4] == 45, u[7] == 45 else { return nil }
+        func n(_ r: Range<Int>) -> Int? { var v = 0; for i in r { guard (48...57).contains(u[i]) else { return nil }; v = v * 10 + Int(u[i] - 48) }; return v }
+        guard let y = n(0..<4), let m = n(5..<7), let d = n(8..<10), (1...12).contains(m), d >= 1 else { return nil }
+        let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+        guard d <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1] else { return nil }
+        let yy = m <= 2 ? y - 1 : y, era = yy / 400, yoe = yy - era * 400   // days-from-civil
+        let doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1, doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        return era * 146097 + doe - 719468
     }
 
     /// Whole local days from `iso` to `today`; nil if either is not a date.
     static func daysSince(_ iso: String, today: String) -> Int? {
-        let f = formatter
-        guard let a = f.date(from: String(iso.prefix(10))), let b = f.date(from: String(today.prefix(10))) else { return nil }
-        return Calendar.current.dateComponents([.day], from: a, to: b).day
+        guard let a = dayNumber(iso), let b = dayNumber(today) else { return nil }
+        return b - a
     }
 
     /// Most overdue first. A snoozed person stays hidden through their snooze day.

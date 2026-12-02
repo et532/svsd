@@ -22,9 +22,7 @@ enum MindmapMath {
 
     static func auraDepth(closeness: Int?, lastContacted: String, now: Date = .now) -> Int {
         if let c = closeness, c != 0 { return c }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"   // local day
-        guard let last = f.date(from: lastContacted) else { return 1 }
+        guard let last = Capture.dayFormatter.date(from: lastContacted) else { return 1 }
         let days = now.timeIntervalSince(last) / 86_400
         return days <= 30 ? 3 : days <= 120 ? 2 : 1
     }

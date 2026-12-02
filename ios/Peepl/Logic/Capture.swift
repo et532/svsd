@@ -305,11 +305,15 @@ enum Capture {
         return [known.first { $0.caseInsensitiveCompare(t) == .orderedSame } ?? t]
     }
 
-    static func today() -> String {
+    /// One shared "yyyy-MM-dd" formatter (local day): building a DateFormatter costs ~0.1 ms, and lists asked for it per row.
+    /// Never change its `dateFormat`; make your own formatter for another format.
+    static let dayFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: Date())
-    }
+        f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; f.timeZone = .autoupdatingCurrent
+        return f
+    }()
+
+    static func today() -> String { dayFormatter.string(from: Date()) }
 
     // MARK: used by PeopleStore
 
