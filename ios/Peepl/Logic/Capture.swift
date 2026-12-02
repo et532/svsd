@@ -88,6 +88,8 @@ private let city = #"\p{Lu}[\p{Ll}\p{M}]+(?: \p{Lu}[\p{Ll}\p{M}]+)?(?![\p{L}\p{M
 private let fromRx = rx(#"\b(?:[Ff]rom|[Gg]rew up in|[Gg]rown up in|[Bb]orn in|[Rr]aised in) (\#(city))(?!'s)"#)
 private let livesRx1 = rx(#"(?:lives?|based|living|works?|working|coach|designer|engineer|manager|writer|artist|chef|lawyer|doctor|nurse|teacher|architect|developer|photographer|consultant|analyst|scientist|director|editor|producer|musician|translator|dentist|entrepreneur) in (\#(city))"#)
 private let livesRx2 = rx(#"\b(?:[Nn]ow in|(?:just )?moved to|moving to) (\#(city))"#)
+// "studying Econ at Vanderbilt university": where someone studies now is where they live (a school beats a city)
+private let studyAtRx = rx(#"\b(?:[Ss]tudying|[Ss]tudies|[Ss]tudent|[Mm]ajoring)\b[^.!?]*?\bat\s+(\#(cap)(?:\s+(?:of\s+)?\#(cap))*)(\s+[Uu]niversity|\s+[Cc]ollege)?"#)
 private let sentenceGap = rx(#"(?<=[.!?])\s+"#)
 
 private let nameRx1 = rx(#"\b(?:\#(meet))\s+(?:(?:an?|the)\s+)?\#(person)"#)
@@ -164,7 +166,10 @@ enum Capture {
     static func parseFrom(_ text: String) -> String? { grp(first(fromRx, text), 1, text) }
 
     static func parseLives(_ text: String) -> String? {
-        grp(first(livesRx1, text), 1, text) ?? grp(first(livesRx2, text), 1, text)
+        if let m = first(studyAtRx, text), let name = grp(m, 1, text) {
+            return name + (grp(m, 2, text).map { " " + trim($0).capitalized } ?? "")
+        }
+        return grp(first(livesRx1, text), 1, text) ?? grp(first(livesRx2, text), 1, text)
     }
 
     /// Everyone a moment-like note could be about: full name, or first name alone unless followed by a different last name.
