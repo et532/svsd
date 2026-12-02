@@ -79,7 +79,7 @@ enum PeopleStore {
     @discardableResult
     static func createPartner(of person: Person, note: String, in context: ModelContext) -> Person? {
         guard let name = Capture.partnerName(note), name.lowercased() != person.name.lowercased(), matches(name: name, in: context).isEmpty else { return nil }
-        let partner = createPerson(Draft(name: name, context: person.context), note: "\(name) is \(person.firstName)'s partner. You haven't met them yet.", in: context)
+        let partner = createPerson(Draft(name: name, context: person.context), note: "\(name) is \(person.firstName)'s partner. \(Capture.notMetYet)", in: context)
         link(person, partner)
         person.weakKnows.append(partner.id); partner.weakKnows.append(person.id)
         try? context.save()

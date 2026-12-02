@@ -49,8 +49,10 @@ struct ConnectionsView: View {
     }
 
     var body: some View {
-        let dueAll = self.dueAll, people = visible(allPeople), coming = self.coming
-        let dueIds = Set(dueAll.map(\.id)), reachVisible = nav.showFilter == nil && !dueAll.isEmpty
+        let dueAll = self.dueAll, shown = visible(allPeople), coming = self.coming
+        let people = shown.filter { !$0.isMentionedOnly }, throughOthers = shown.filter(\.isMentionedOnly)
+        let dueIds = Set(dueAll.map(\.id))
+        ZStack(alignment: .topLeading) {
         ScrollView {
                 LazyVStack(spacing: 8) {
                     HStack {
@@ -59,15 +61,6 @@ struct ConnectionsView: View {
                             .tracking(-1.28)
                             .foregroundStyle(Theme.ink)
                         Spacer()
-                        Menu {
-                            Picker("Sort by", selection: $sort) {
-                                ForEach(Sort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                            }
-                        } label: {
-                            Image(systemName: "line.3.horizontal.decrease").font(Theme.font(18)).foregroundStyle(Theme.ink).frame(width: 44, height: 44).contentShape(.rect)
-                        }
-                        .buttonStyle(PressStyle(scale: 0.95))
-                        .accessibilityLabel("Sort")
                     }
                     .padding(.bottom, 12)
                     if allPeople.isEmpty { EmptyPeople().padding(.top, 120).transition(.opacity.combined(with: .scale(scale: 0.96))) }
@@ -86,25 +79,21 @@ struct ConnectionsView: View {
                         }
                         .padding(.bottom, 8)
                     }
-                    if nav.showFilter == nil, !dueAll.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Reach out").font(Theme.font(13, .medium)).foregroundStyle(Theme.inkMuted).padding(.leading, 4)
-                            ForEach(dueAll.prefix(5), id: \.id) { p in
-                                ProfileLink(id: p.id) { Row(person: p, due: true) }.contextMenu { menu(p) }
-                            }
-                        }
-                        .padding(.bottom, 8)
-                    }
                     ForEach(Array(people.enumerated()), id: \.element.id) { i, p in
                         let row = ProfileLink(id: p.id) { Row(person: p, due: dueIds.contains(p.id)) }.contextMenu { menu(p) }
                         if intro && i < 10 { row.appear(i) } else { row }
                     }
+                    if !throughOthers.isEmpty {
+                        Text("Through other people").font(Theme.font(13, .medium)).foregroundStyle(Theme.inkMuted).padding(.leading, 4).padding(.top, 16)
+                            .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                        ForEach(throughOthers, id: \.id) { p in
+                            ProfileLink(id: p.id) { Row(person: p, due: false) }.contextMenu { menu(p) }
+                        }
+                    }
                 }
-                .animation(Motion.animation(Motion.smooth, reduce: reduce), value: people.map(\.id))
+                .animation(Motion.animation(Motion.smooth, reduce: reduce), value: shown.map(\.id))
                 .animation(Motion.animation(Motion.smooth, reduce: reduce), value: allPeople.isEmpty)
-                .onAppear { snoozed = Nudges.load(); nav.reachOutVisible = reachVisible }
-                .onDisappear { nav.reachOutVisible = false }
-                .onChange(of: reachVisible) { nav.reachOutVisible = reachVisible }
+                .onAppear { snoozed = Nudges.load() }
                 .task { try? await Task.sleep(for: .seconds(1)); intro = false }
                 .padding(.horizontal, 16)
                 .padding(.top, 51) // 78 from the safe area
@@ -124,6 +113,23 @@ struct ConnectionsView: View {
             .ignoresSafeArea(.keyboard)
             .deleteDialog($deleting, everyone: allPeople)
             .mutualDialog($mutualFor, everyone: allPeople)
+            sortButton.padding(.leading, 16 + 100 + 8) // beside the view toggle, as Filters is on the mindmap
+        }
+    }
+
+    private var sortButton: some View {
+        Menu {
+            Picker("Sort by", selection: $sort) {
+                ForEach(Sort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+        } label: {
+            Image(systemName: "slider.horizontal.3").font(Theme.font(18)).foregroundStyle(Theme.ink)
+                .frame(width: 54, height: 54)
+                .overlay(alignment: .topTrailing) { if sort != .nameAZ { Circle().fill(Theme.accent).frame(width: 10, height: 10).padding(13) } }
+                .pastel(in: Circle())
+        }
+        .buttonStyle(PressStyle(scale: 0.96))
+        .accessibilityLabel("Sort").accessibilityValue(sort.rawValue)
     }
 }
 

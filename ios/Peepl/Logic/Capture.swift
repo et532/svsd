@@ -328,6 +328,9 @@ enum Capture {
     /// "girlfriend named Christina" / "his wife Christina Lee": the partner's name, or nil.
     /// "I met HIM", "SHE loves running": the pronouns decide, the more frequent side wins, none or a tie is `.other`.
     /// A partner clause ("girlfriend named Christina") is cut out first so it isn't counted for the person met.
+    /// The line a mentioned-only partner's first moment carries (PeopleStore.createPartner); `Person.isMentionedOnly` looks for it.
+    static let notMetYet = "You haven't met them yet."
+
     static func parseGender(_ text: String) -> Gender {
         let words = sub(partnerRx, text).lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
         let male = words.filter { ["he", "him", "his", "himself"].contains($0) }.count

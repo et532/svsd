@@ -43,6 +43,13 @@ final class AddFlowTests: XCTestCase {
         let c = try XCTUnwrap(PeopleStore.createPartner(of: austin, note: note, in: ctx))
         XCTAssertEqual(c.met.context, "Somewhere"); XCTAssertFalse(c.subtitle.contains("Somewhere")); XCTAssertEqual(c.subtitle, "")
     }
+    @MainActor func testOnlyThePartnerIsMentionedOnly() async throws {
+        let ctx = ModelContext(try makeContainer())
+        let note = "Met Austin Liu at the climbing gym. He is a designer, girlfriend named Christina."
+        let austin = PeopleStore.createPerson(Capture.parsePerson(note, people: []), note: note, in: ctx)
+        let c = try XCTUnwrap(PeopleStore.createPartner(of: austin, note: note, in: ctx))
+        XCTAssertTrue(c.isMentionedOnly); XCTAssertFalse(austin.isMentionedOnly)
+    }
     @MainActor func testPartnerBecomesWeakMutual() async throws {
         let ctx = ModelContext(try makeContainer())
         let note = "Met Austin Liu at the climbing gym. He is a designer, girlfriend named Christina."

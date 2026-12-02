@@ -331,6 +331,10 @@ extension SchemaV4 {
 
         var firstName: String { name.split(separator: " ").first.map(String.init) ?? name }
         /// "job · city", without the parts a new person doesn't have yet.
+        /// Someone only mentioned in another person's note (a partner), never met: every link is a weak one and the first note says so.
+        var isMentionedOnly: Bool {
+            !weakKnows.isEmpty && Set(knows).isSubset(of: Set(weakKnows)) && moments.count == 1 && (moments[0].transcript ?? "").contains(Capture.notMetYet)
+        }
         var subtitle: String {
             let known = { (s: String) in !s.isEmpty && s != "Unknown" && s != "Somewhere" } // "Somewhere" is the placeholder for no place
             let main = [profession, livesNow.city].filter(known).joined(separator: " · ")

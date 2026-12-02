@@ -90,14 +90,14 @@ final class MVPFlowUITests: XCTestCase {
     }
 
     /// Jordan Smith is always among the sample people (Diverse.keep) and was last in touch 2023-01-15 (closeness 1, 120 days),
-    /// so he is the most overdue and tops "Reach out".
+    /// so he is due: his row carries the Reach out dot (the separate Reach out section was removed 2026-12-02).
     func testReachOutAndTalkedToday() {
         let app = launch(["-peepl.nudgeSnooze", "{}"]) // no snoozes from earlier runs
         if app.buttons["Connections"].waitForExistence(timeout: 20) { app.buttons["Connections"].tap() }
-        XCTAssertTrue(app.staticTexts["Reach out"].waitForExistence(timeout: 20), "the Reach out section")
         let due = NSPredicate(format: "label BEGINSWITH 'Jordan Smith' AND label CONTAINS 'Reach out'")
         let row = app.buttons.matching(due).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "Jordan Smith is due, with the dot")
+        for _ in 0..<12 where !row.waitForExistence(timeout: 2) { app.swipeUp() } // A-Z list: he is not at the top
+        XCTAssertTrue(row.exists, "Jordan Smith is due, with the dot")
         shot("MVP-reach-out")
         row.tap()
 

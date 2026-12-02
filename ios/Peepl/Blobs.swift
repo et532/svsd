@@ -116,7 +116,7 @@ struct Avatar: View {
         ZStack {
             LinearGradient(colors: blob.soft.map { Color(hex: $0) }, startPoint: .top, endPoint: .bottom)
             if let img = Blobs.image(Blobs.name(for: id)) {
-                if blob.cutout { Image(uiImage: img).resizable().scaledToFit().padding(size * 0.1) }
+                if blob.cutout { Image(uiImage: img).resizable().scaledToFit().scaleEffect(1.12) }
                 else { Image(uiImage: img).resizable().scaledToFill().scaleEffect(size >= 60 ? 2.3 : 2.6) }
             }
         }
