@@ -108,7 +108,7 @@ struct AddView: View {
                                 Shimmer().frame(height: 96).clipShape(.rect(cornerRadius: 24)).transition(enter)
                             }
                         } else {
-                            title("Creating a new profile for \(Capture.parsePerson(note, people: people).name ?? "them")…")
+                            title("Creating \(Capture.parsePerson(note, people: people).name ?? "a new profile")…")
                             Shimmer().frame(height: 96).clipShape(.rect(cornerRadius: 24))
                                 .matchedGeometryEffect(id: "result", in: ns).transition(enter)
                         }
@@ -125,7 +125,9 @@ struct AddView: View {
                             Button { nav.replaceTop(.profile(p.id)) } label: { ResultCard(person: p) }.buttonStyle(PressStyle(scale: 0.98))
                                 .modifier(Arrive(i, step: 0.08, scale: 0.96, spring: true))
                         }
-                        Text("\(AddMany.list(ps.map(\.firstName))) were met together, so they're linked as mutuals."
+                        Text(ps.contains { !$0.weakKnows.isEmpty }
+                             ? "\(ps[1].firstName) is only mentioned in your note, so the link to \(ps[0].firstName) is faint on the mindmap until you know them."
+                             : "\(AddMany.list(ps.map(\.firstName))) were met together, so they're linked as mutuals."
                              + (merged.isEmpty ? "" : " Added to the profile you already had for \(AddMany.list(ps.filter { merged.contains($0.id) }.map(\.name)))."))
                             .font(Theme.font(13)).foregroundStyle(Theme.inkMuted).modifier(Arrive(ps.count, step: 0.08))
                         afterSave(open: ps[0].id)
@@ -136,8 +138,8 @@ struct AddView: View {
                 .animation(Motion.animation(Motion.smooth, reduce: reduce), value: phaseKey)
             }
         }
-        .onChange(of: phaseKey) { _, k in // a chooser needs the whole screen: drop the keyboard so the last button is visible
-            if k == 1 || k == 5 { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+        .onChange(of: phaseKey) { _, k in // a chooser needs the whole screen, and a sent note is done with the keyboard: drop it (the composer sinks with it)
+            if k == 1 || k == 2 || k == 5 { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
         }
         .sensoryFeedback(.success, trigger: phaseKey) { _, new in new >= 3 && new != 5 } // the result card landed
         .safeAreaInset(edge: .bottom) {
@@ -246,7 +248,10 @@ struct AddView: View {
     private func finishNew(_ d: Draft, _ text: String) async {
         let p = PeopleStore.createPerson(d, note: text, in: context, mutualOf: mutualOf)
         session.saved += 1; nav.justAdded.append(p.id)
-        phase = .done(p)
+        if mutualOf == nil, let partner = PeopleStore.createPartner(of: p, note: text, in: context) {
+            session.saved += 1; nav.justAdded.append(partner.id)
+            phase = .doneMany([p, partner], merged: [])
+        } else { phase = .done(p) }
     }
 
     private func addToProfile(_ p: Person, _ d: Draft) {

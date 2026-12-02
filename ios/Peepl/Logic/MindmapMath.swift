@@ -7,6 +7,8 @@ enum MindmapMath {
     static let groupSpread = 3.0, groupPad = 170.0, groupCover = 0.85, other = "Other"
     static let floatK = 55.0, floatC = 8.2, floatMax = 14.0, parallax = 0.07, glideTau = 0.42
 
+    static func pairKey(_ a: String, _ b: String) -> String { a < b ? "\(a)|\(b)" : "\(b)|\(a)" }
+
     static func links(_ people: [(id: String, knows: [String])]) -> [(String, String)] {
         let ids = Set(people.map(\.id))
         var seen = Set<[String]>(), out: [(String, String)] = []

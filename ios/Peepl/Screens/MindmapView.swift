@@ -26,7 +26,8 @@ struct MindmapView: View {
         model.sync(ids: people.map(\.id), pairs: MindmapMath.links(people.map { ($0.id, $0.knows) }),
                    scores: people.map { ($0.id, max(1, $0.moments.count) + MindmapMath.auraDepth(closeness: $0.closeness, lastContacted: $0.lastContacted)) },
                    initials: Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0.initials) }),
-                   groupKeys: Dictionary(uniqueKeysWithValues: people.map { ($0.id, GroupKeys(city: $0.livesNow.city, met: $0.met.city, job: $0.profession)) }))
+                   groupKeys: Dictionary(uniqueKeysWithValues: people.map { ($0.id, GroupKeys(city: $0.livesNow.city, met: $0.met.city, job: $0.profession)) }),
+                   weak: Set(people.flatMap { p in p.weakKnows.map { MindmapMath.pairKey(p.id, $0) } }))
         selectedId = model.selected
         paused = false
         focusNav()
@@ -100,7 +101,7 @@ struct MindmapView: View {
             }
             .onAppear { size = geo.size; sync(); consumeAdded() }
             .onChange(of: geo.size) { _, n in size = n; paused = false }
-            .onChange(of: people.map(\.id) + people.flatMap(\.knows)) { sync() }
+            .onChange(of: people.map(\.id) + people.flatMap(\.knows) + people.flatMap(\.weakKnows)) { sync() }
             // edits: initials (name) and group values (city / met at / job)
             .onChange(of: people.flatMap { [$0.name, $0.livesNow.city, $0.met.city, $0.profession] }) { sync() }
             .onChange(of: nav.focus?.id) { focusNav() }
@@ -163,6 +164,11 @@ struct MindmapView: View {
             let near = sel && m.depth[a.id] != nil && m.depth[b.id] != nil
             let dimmed = focus != nil && (a.group != focus || b.group != focus)
             ctx.opacity = (dimmed ? 0.08 : near ? 1 : 1 - 0.92 * m.selFade) * plopAlpha
+            if m.weak.contains(MindmapMath.pairKey(a.id, b.id)) {
+                ctx.opacity *= 0.55
+                ctx.stroke(path, with: .color(.white), style: StrokeStyle(lineWidth: near ? 2 : 1, lineCap: .round, dash: [0.5, 4]))
+                continue
+            }
             ctx.stroke(path, with: .color(.white), style: StrokeStyle(lineWidth: near ? 3.2 : 1, dash: solid ? [] : [4, 3]))
         }
 
