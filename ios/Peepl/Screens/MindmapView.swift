@@ -61,7 +61,7 @@ struct MindmapView: View {
     var body: some View {
         ZStack {
             map
-            VStack { HStack { MindmapFilters(selection: $groupBy); Spacer() }.padding(.horizontal, 16).padding(.top, 64); Spacer() }
+            VStack { HStack { MindmapFilters(selection: $groupBy); Spacer() }.padding(.leading, 16 + 100 + 8); Spacer() }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: menuPerson?.id)
         .confirmationDialog(menuPerson?.name ?? "", isPresented: Binding(get: { menuPerson != nil }, set: { if !$0 { menuPerson = nil } }), titleVisibility: .visible) {

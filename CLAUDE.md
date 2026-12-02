@@ -173,7 +173,7 @@ User's call: rewrite as a native **SwiftUI, iOS 26+** app in `ios/` (the web app
 
 - **Add fixes (2026-12-02, iOS):** tapping an outlined name in the typed Add box clears it at once and shows a faded ghost of the old spelling (`Composer.tappedName`, reads the selection after 80 ms because the index can arrive before its text; never do index math on it unguarded). A bare "University" (name deleted) is not a school (`schoolRx1`, `parseLives`). The after-save screen has no Open profile / Add another buttons or count; the input says "Add another person".
 
-- **iOS top bar (2026-12-02, user's call):** the Settings gear sits top right on both Mindmap and Connections; on the mindmap the Filters pill sits under the view toggle (top left) and opens a custom pastel dropdown (`MindmapFilters`), not the system menu. The background aura drift stays on (user: always).
+- **iOS top bar (2026-12-02, user's call):** the Settings gear sits top right on both Mindmap and Connections; on the mindmap Filters is a round icon button beside the view toggle (accent dot when a group is on) and opens a custom pastel dropdown (`MindmapFilters`), not the system menu. The background aura drift stays on (user: always).
 
 ## Orchestration
 

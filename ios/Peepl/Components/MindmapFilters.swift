@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Pastel pill under the view toggle on the mindmap; it opens a custom dropdown (not the system menu) that picks what the people are grouped by.
+/// Round pastel button beside the view toggle on the mindmap; it opens a custom dropdown (not the system menu) that picks what the people are grouped by.
 struct MindmapFilters: View {
     @Binding var selection: GroupBy
     @State private var open = false
@@ -8,16 +8,10 @@ struct MindmapFilters: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { withAnimation(.snappy(duration: 0.25)) { open.toggle() } } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "slider.horizontal.3").font(Theme.font(16))
-                    Text("Filters").font(Theme.font(15, .medium))
-                    Image(systemName: "chevron.down").font(Theme.font(11, .medium)).rotationEffect(.degrees(open ? 180 : 0))
-                }
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 18)
-                .frame(minHeight: 44)
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .pastel(in: Capsule())
+                Image(systemName: "slider.horizontal.3").font(Theme.font(18)).foregroundStyle(Theme.ink)
+                    .frame(width: 54, height: 54)
+                    .overlay(alignment: .topTrailing) { if selection != .none { Circle().fill(Theme.accent).frame(width: 10, height: 10).padding(13) } }
+                    .pastel(in: Circle())
             }
             .buttonStyle(PressStyle(scale: 0.96))
             .accessibilityLabel("Filters").accessibilityValue("Group by \(selection.rawValue)")
