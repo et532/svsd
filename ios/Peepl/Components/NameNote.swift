@@ -154,6 +154,8 @@ struct NameOutlines: View {
         }
         .font(Theme.font(16)).lineSpacing(leading).padding(.bottom, leading).foregroundStyle(Theme.ink)
         .textRenderer(OutlineRenderer())
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(names.isEmpty ? "" : "Names found: " + names.joined(separator: ", "))
+        .accessibilityHidden(names.isEmpty)
     }
 }
