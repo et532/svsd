@@ -76,11 +76,12 @@ final class MVPFlowUITests: XCTestCase {
         field.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 10); sleep(1)
         field.typeText("Met Rae Okonjo in \(year) at a book club")
         app.buttons["Send"].tap()
-        XCTAssertTrue(app.buttons["openProfile"].waitForExistence(timeout: 30)); app.buttons["openProfile"].tap()
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rae Okonjo'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 30)); sleep(2); card.staticTexts.firstMatch.tap() // the keyboard is still sliding away and the card moves with it
 
         XCTAssertTrue(app.staticTexts["Last talked: \(year)"].waitForExistence(timeout: 20), "the year, not an invented day")
         let mark = app.buttons["Mark talked today"]
-        XCTAssertTrue(mark.exists)
+        XCTAssertTrue(mark.waitForExistence(timeout: 10))
         shot("MVP-talked-year")
         mark.tap()
         XCTAssertTrue(app.staticTexts["Last talked: Today"].waitForExistence(timeout: 10))

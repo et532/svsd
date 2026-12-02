@@ -14,8 +14,8 @@ final class M4UITests: XCTestCase {
         field.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 10); sleep(1)
         field.typeText("Just met Sam Rivera, a founder at Acme, at a meetup.")
         app.buttons["Send"].tap()
-        XCTAssertTrue(app.buttons["addAnother"].waitForExistence(timeout: 30))
-        app.buttons["addAnother"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Sam Rivera'")).firstMatch.waitForExistence(timeout: 30))
+        field.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 10)
 
         field.typeText("Had coffee with Sam Rivera yesterday.")
         app.buttons["Send"].tap()
@@ -60,7 +60,8 @@ final class M4ProfileUITests: XCTestCase {
             field.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 10); sleep(1)
             field.typeText("Just met \(name), a founder at Acme, at a meetup.")
             app.buttons["Send"].tap()
-            XCTAssertTrue(app.buttons["openProfile"].waitForExistence(timeout: 30)); app.buttons["openProfile"].tap()
+            let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 30)); sleep(2); card.staticTexts.firstMatch.tap()
         }
         XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 30))
         return app
