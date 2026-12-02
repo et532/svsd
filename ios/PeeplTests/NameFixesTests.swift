@@ -53,6 +53,11 @@ final class NameFixesTests: XCTestCase {
         let words = NameFixes.outlines(note, people: []).flatMap { $0.split(separator: " ").map(String.init) }
         for w in ["Austin", "Liu", "Vanderbilt", "university", "California", "Christina"] { XCTAssertTrue(words.contains(w), w) }
     }
+    func testOutlinesNameAfterHikingWith() {
+        let note = "Austin Liu is a junior at Vanderbilt university, hiking with Maria Gomez at Stanford University last week. Also met Priya Nair and Tom Reed."
+        let words = NameFixes.outlines(note, people: []).flatMap { $0.split(separator: " ").map(String.init) }
+        for w in ["Austin", "Liu", "Maria", "Gomez", "Stanford", "University", "Priya", "Nair", "Tom", "Reed"] { XCTAssertTrue(words.contains(w), w) }
+    }
     func testRenamePersonAndCompany() {
         var fixed: [(heard: String, meant: String)] = []
         let ppl: [any Named] = [P("Jordan Lee")]

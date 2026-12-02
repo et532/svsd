@@ -193,6 +193,7 @@ struct Composer: View {
                     }
                     .padding(.vertical, 9).padding(.leading, Self.textInset).frame(minHeight: Self.button)
                 }
+                .defaultScrollAnchor(.bottom) // follows the newest words once the note passes 144 pt
                 .frame(maxHeight: 144).fixedSize(horizontal: false, vertical: true)
             } else {
                 TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Theme.inkMuted), axis: .vertical)
