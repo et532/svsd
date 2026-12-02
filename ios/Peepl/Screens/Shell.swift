@@ -223,7 +223,7 @@ struct RootView: View {
                 HStack {
                     TopControls(tab: Binding(get: { nav.tab }, set: { slide(to: $0) }))
                     Spacer()
-                    if nav.tab == .connections { SettingsButton { showSettings = true }.transition(.opacity) }
+                    SettingsButton { showSettings = true }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
                 Spacer()
