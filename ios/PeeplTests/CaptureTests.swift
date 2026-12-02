@@ -16,6 +16,14 @@ final class CaptureTests: XCTestCase {
         for (k, v) in want { XCTAssertEqual(got[k] ?? nil, v, k, file: file, line: line) }
     }
 
+    func testStudentLivesAtSchool() {
+        let d = parse("Austin Liu is a junior studying Econ at Vanderbilt university. He's from California. Met him at a party.")
+        check(d, ["name": "Austin Liu", "from": "California", "lives": "Vanderbilt University"])
+        check(parse("Maya studies at MIT, lives in Boston."), ["lives": "MIT"])
+        XCTAssertEqual(Capture.place("EBI", fallback: "Unknown").city, "EBI")
+        XCTAssertEqual(Capture.place("Hank Ingram House", fallback: "Unknown").city, "Hank Ingram House")
+    }
+
     func testMessyBumpedInto() {
         let d = parse("Bumped into Priyanka Raman at a friend's rooftop thing last night. She works at Notion as a PM, grew up in Austin, now in Brooklyn. Super into ceramics and wants to open a studio. Promised to send her the pottery class link.")
         check(d, ["name": "Priyanka Raman", "company": "Notion", "does": "PM", "from": "Austin", "lives": "Brooklyn", "met": "rooftop thing"])

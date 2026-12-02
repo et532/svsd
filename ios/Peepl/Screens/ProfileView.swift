@@ -434,7 +434,8 @@ struct ProfileView: View {
                 Text(field.title).font(Theme.font(12)).foregroundStyle(Theme.inkMuted)
                 Text(value).font(Theme.font(14, .medium)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
             }
-            .padding(12).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect).glass(16)
+            // maxHeight: the HStack gives every tile the tallest one's height
+            .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(.rect).glass(16)
         }
         .buttonStyle(PressStyle(scale: 0.97))
         .accessibilityIdentifier("Where-\(field.rawValue)")
