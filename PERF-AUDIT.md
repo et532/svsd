@@ -22,7 +22,7 @@ Unit scheme `Peepl`: 332 tests, 0 failures, 1 skipped (same skip as before).
 ## Fixed in round 2 (user accepted all; checked by screenshot on the Simulator, not timed)
 
 - **Find warm-up:** `FindView` loads the search model and shipped vectors in a background task when it opens (was inside the first question).
-- **Aura grain:** `AuraBackground` draws the grain once as a static background layer; only the 4 orbs redraw at 30 fps. Not paused under covering layers (the resume jump risk stays open).
+- **Aura grain: reverted.** Drawing the grain as a separate static image layer looked like harsh black-and-white static on a real iPhone (fine on the Simulator), so `AuraBackground` is back to drawing the grain inside its canvas. Not retried.
 - **Profile / Add card blurs:** the `blur(radius: 23)` circles became `SoftCircle` (`Components/SoftCircle.swift`), one gaussian-edged radial gradient each, no filter. The banner looks the same on screen.
 - Unit scheme: 332 tests, 0 failures.
 

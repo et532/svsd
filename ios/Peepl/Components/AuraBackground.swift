@@ -11,6 +11,8 @@ struct AuraBackground: View {
         let ground = light ? Theme.bg : Theme.mapGround
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { tl in
             Canvas { ctx, size in
+                // grain sits under the orbs, over the ground (web: Texture/Grain)
+                ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .tiledImage(Self.grain, sourceRect: CGRect(x: 0, y: 0, width: 1, height: 1), scale: 1))
                 let t = tl.date.timeIntervalSinceReferenceDate, s = size.width / 393
                 for (i, o) in MindmapModel.aura.enumerated() {
                     // each orb wanders on its own 14-25 s loop, up to ~45% of the screen
@@ -29,8 +31,7 @@ struct AuraBackground: View {
                 }
             }
         }
-        // grain sits under the orbs, over the ground (web: Texture/Grain); a static layer, so it isn't redrawn at 30 fps with the orbs
-        .background { ground; Self.grain.resizable(resizingMode: .tile) }
+        .background(ground)
         .ignoresSafeArea()
         .accessibilityHidden(true)
         .allowsHitTesting(false)
