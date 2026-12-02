@@ -296,8 +296,8 @@ struct ResultCard: View {
         .background {
             ZStack {
                 Color(hex: b.base)
-                Circle().fill(Color(hex: b.mid)).frame(width: 140).blur(radius: 23).offset(x: -110, y: -30)
-                Circle().fill(Color(hex: b.accent)).frame(width: 110).blur(radius: 23).offset(x: 120, y: 10)
+                SoftCircle(color: Color(hex: b.mid), diameter: 140, sigma: 23).offset(x: -110, y: -30)
+                SoftCircle(color: Color(hex: b.accent), diameter: 110, sigma: 23).offset(x: 120, y: 10)
             }
         }
         .clipShape(.rect(cornerRadius: 24))

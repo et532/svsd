@@ -740,9 +740,9 @@ struct ProfileHero: View {
         .background {
             ZStack {
                 Color(hex: blob.base)
-                Circle().fill(Color(hex: blob.mid)).frame(width: 220).blur(radius: 23).offset(x: -110, y: -50)
-                Circle().fill(Color(hex: blob.accent)).frame(width: 200).blur(radius: 23).offset(x: 140, y: 0)
-                Circle().fill(Color(hex: blob.deep)).frame(width: 220).blur(radius: 23).offset(x: -120, y: 70)
+                SoftCircle(color: Color(hex: blob.mid), diameter: 220, sigma: 23).offset(x: -110, y: -50)
+                SoftCircle(color: Color(hex: blob.accent), diameter: 200, sigma: 23).offset(x: 140, y: 0)
+                SoftCircle(color: Color(hex: blob.deep), diameter: 220, sigma: 23).offset(x: -120, y: 70)
             }
             .clipped()
         }

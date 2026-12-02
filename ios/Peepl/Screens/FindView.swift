@@ -72,7 +72,11 @@ struct FindView: View {
             guard let a = asked, case .people(let ans) = a.result else { return }
             asked = Asked(text: a.text, query: a.query, result: .people(ans.refreshed(people.map(PersonInfo.init))))
         }
-        .task { if let q = preset, asked == nil, pending == nil { ask(q) } }
+        .task {
+            // load the search model and shipped vectors now, not inside the first question (both are lazy statics, thread-safe)
+            Task.detached(priority: .utility) { _ = Semantic.shipped().count; _ = Embedders.current }
+            if let q = preset, asked == nil, pending == nil { ask(q) }
+        }
     }
 
     private func title(_ s: String) -> some View {

@@ -19,7 +19,14 @@ Unit scheme `Peepl`: 332 tests, 0 failures, 1 skipped (same skip as before).
 - Blob avatars: `Blobs.image` is cached, 201 avatar lookups 0.7 ms. `Person.subtitle` 0.4 ms per 201.
 - Find runs off the main thread (`Task.detached` in `FindView.ask`). `PersonInfo.init` x200 is 6 ms on main when Find sends a question: fine.
 
-## Not fixed: ranked by impact vs effort
+## Fixed in round 2 (user accepted all; checked by screenshot on the Simulator, not timed)
+
+- **Find warm-up:** `FindView` loads the search model and shipped vectors in a background task when it opens (was inside the first question).
+- **Aura grain:** `AuraBackground` draws the grain once as a static background layer; only the 4 orbs redraw at 30 fps. Not paused under covering layers (the resume jump risk stays open).
+- **Profile / Add card blurs:** the `blur(radius: 23)` circles became `SoftCircle` (`Components/SoftCircle.swift`), one gaussian-edged radial gradient each, no filter. The banner looks the same on screen.
+- Unit scheme: 332 tests, 0 failures.
+
+## Not fixed: ranked by impact vs effort (items 1-3 below are now done, see above)
 
 1. **First Find: model + vector load (estimated, not measured).** `MiniLM.init` dequantizes ~22 MB of int8 weights to fp32 and `Semantic.shippedVectors` decodes a 2.2 MB JSON of base64 vectors, both lazily inside the first search's detached task. Fix: warm both from a background task when Find opens (web has `preloadModels`). Low effort, medium impact on first question latency. Needs a device measurement first.
 2. **`AuraBackground` redraws a full-screen tiled grain every frame (30 fps)** (`Components/AuraBackground.swift:12`), and stays mounted under Add / Find / profile layers (`Shell.swift:152`). Fix: draw the grain once as a static layer under the animated orb canvas; pause the timeline while an opaque layer covers it (resume jump is the risk: orbs drift slowly, but check it). Low-medium effort, impact unknown without Instruments (a render probe via `ImageRenderer` gave unusable numbers and was dropped).
