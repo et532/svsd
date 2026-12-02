@@ -56,6 +56,10 @@ enum NameFixes {
             let startsSentence = try! NSRegularExpression(pattern: #"^\s*\#(NSRegularExpression.escapedPattern(for: lead))\s+(?:with|at|in|on|for|to|and|of|the|an?)\b"#)
             if startsSentence.firstMatch(in: text, range: nsr(text)) == nil { add(lead) }
         }
+        if let lead = Capture.parseLeadName(text), lead.contains(" ") { add(lead) } // a lone first word may just open a sentence
+        // any full name after with / met / named...: "hiking with Maria Gomez at Stanford"
+        let fullName = try! NSRegularExpression(pattern: #"\b(?:with|met|meet|named|called|and)\s+(\p{Lu}[\p{L}'-]+\s+\p{Lu}[\p{L}'-]+)"#)
+        for m in fullName.matches(in: text, range: nsr(text)) { if let r = Range(m.range(at: 1), in: text) { add(String(text[r])) } }
         for p in people {
             let first = String(p.name.split(separator: " ").first ?? "")
             if text.contains(p.name) { add(p.name) } else if !first.isEmpty, has(first, in: text) { add(first) }
@@ -97,10 +101,16 @@ enum NameFixes {
 
     private static func places(_ text: String) -> [String] { [Capture.parseFrom(text), Capture.parseLives(text)].compactMap { $0 } }
 
+    /// Every "Stanford University" / "University of Michigan" in the note (parseSchool finds only the first).
+    private static func otherSchools(_ text: String) -> [String] {
+        let re = try! NSRegularExpression(pattern: #"\b(?:\p{Lu}[\p{L}'-]+\s+(?:University|College|Institute)|(?:University|College) of\s+\p{Lu}[\p{L}'-]+)"#, options: .caseInsensitive)
+        return re.matches(in: text, range: nsr(text)).compactMap { Range($0.range, in: text).map { String(text[$0]) } }
+    }
+
     /// What the Composer outlines: detectNames + company, school, from, lives (in that order, no duplicates).
     static func outlines(_ text: String, people: [any Named]) -> [String] {
         var n = detectNames(text, people: people)
-        for o in [Capture.parseCompany(text), Capture.parseSchool(text)] + places(text) { if let o, !n.contains(o) { n.append(o) } }
+        for o in [Capture.parseCompany(text), Capture.parseSchool(text)] + places(text) + otherSchools(text) { if let o, !n.contains(o) { n.append(o) } }
         return n
     }
 
