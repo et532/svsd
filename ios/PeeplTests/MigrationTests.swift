@@ -29,6 +29,9 @@ final class MigrationTests: XCTestCase {
         XCTAssertTrue(v1.isConfiguration(withName: nil, compatibleWithStoreMetadata: meta))
         let v2 = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV2.models))
         XCTAssertFalse(v2.isConfiguration(withName: nil, compatibleWithStoreMetadata: meta), "V2 must differ, or no migration runs")
+        let v3 = try XCTUnwrap(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV3.models))
+        XCTAssertFalse(v3.isConfiguration(withName: nil, compatibleWithStoreMetadata: meta))
+        XCTAssertNotEqual(v2.entityVersionHashesByName["Person"], v3.entityVersionHashesByName["Person"], "V3 must differ from V2")
     }
 
     func testOldStoreOpensWithEverythingIntact() throws {
@@ -72,10 +75,32 @@ final class MigrationTests: XCTestCase {
             // new in V2: defaults
             XCTAssertNil(p.updatedAt); XCTAssertNil(p.remindEveryDays)
             XCTAssertFalse(p.metDateUnknown); XCTAssertEqual(p.removedItemIds, []); XCTAssertEqual(p.keyDates.count, 0)
+            XCTAssertEqual(p.weakKnows, [], "every old link stays a known one")
         }
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Moment>()), 9)
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Todo>()), 6)
         XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<KeyDate>()), 0)
+    }
+
+    /// A store written by SchemaV2 (before weakKnows) opens in V3 with all links known and nothing lost.
+    func testV2StoreMigratesToV3() throws {
+        let url = dir.appendingPathComponent("v2.store")
+        do {
+            let schema = Schema(versionedSchema: SchemaV2.self)
+            let c = try ModelContainer(for: schema, migrationPlan: nil, configurations: [ModelConfiguration(schema: schema, url: url)])
+            let ctx = ModelContext(c), pl = Place(city: "X", lat: 0, lng: 0)
+            for (id, knows) in [("a", ["b"]), ("b", ["a"])] {
+                let p = SchemaV2.Person(id: id, name: "N \(id)", context: "social", alsoContext: nil, profession: "J", story: "S", tags: ["t"],
+                                        from: pl, met: pl, livesNow: pl, lifeStage: nil, lastContacted: "2026-01-01", knows: knows, mutualNotes: [:], closeness: 1)
+                ctx.insert(p); p.remindEveryDays = 7
+                p.moments.append(SchemaV2.Moment(id: "\(id)-m", date: "2026-01-01", title: "T"))
+            }
+            try ctx.save()
+        }
+        let ctx = ModelContext(try PeeplStore.container(url: url))
+        let ps = try ctx.fetch(FetchDescriptor<Person>(sortBy: [SortDescriptor(\.id)]))
+        XCTAssertEqual(ps.map(\.knows), [["b"], ["a"]]); XCTAssertEqual(ps.map(\.weakKnows), [[], []])
+        XCTAssertEqual(ps.map(\.remindEveryDays), [7, 7]); XCTAssertEqual(ps.map { $0.moments.count }, [1, 1])
     }
 
     func testReopeningChangesNothing() throws {
@@ -91,14 +116,14 @@ final class MigrationTests: XCTestCase {
         do {
             let ctx = ModelContext(try makeContainer(at: store))
             let a = try XCTUnwrap(ctx.fetch(FetchDescriptor<Person>(predicate: #Predicate { $0.id == "fx-a" })).first)
-            a.updatedAt = when; a.remindEveryDays = 0; a.metDateUnknown = true; a.removedItemIds = ["fx-a-m9"]
+            a.updatedAt = when; a.remindEveryDays = 0; a.metDateUnknown = true; a.removedItemIds = ["fx-a-m9"]; a.weakKnows = ["fx-b"]
             a.keyDates.append(KeyDate(id: "kd1", label: "Birthday", month: 2, day: 29))
             try ctx.save()
         }
         let ctx = ModelContext(try makeContainer(at: store))
         let a = try XCTUnwrap(ctx.fetch(FetchDescriptor<Person>(predicate: #Predicate { $0.id == "fx-a" })).first)
         XCTAssertEqual(a.updatedAt, when); XCTAssertEqual(a.remindEveryDays, 0); XCTAssertTrue(a.metDateUnknown)
-        XCTAssertEqual(a.removedItemIds, ["fx-a-m9"])
+        XCTAssertEqual(a.removedItemIds, ["fx-a-m9"]); XCTAssertEqual(a.weakKnows, ["fx-b"])
         let kd = try XCTUnwrap(a.keyDates.first)
         XCTAssertEqual([kd.label, "\(kd.month)/\(kd.day)"], ["Birthday", "2/29"]); XCTAssertNil(kd.year); XCTAssertTrue(kd.person === a)
         ctx.delete(a); try ctx.save()

@@ -297,6 +297,10 @@ enum Capture {
         return Place(city: c, lat: lat, lng: lng)
     }
 
+    private static let partnerRx = rx(#"\b(?i:girlfriend|boyfriend|wife|husband|partner|fianc[ée]e?|spouse)\b,?\s+(?:(?i:named|called)\s+)?([A-Z][\p{L}'’-]+(?:\s+[A-Z][\p{L}'’-]+)?)"#)
+    /// "girlfriend named Christina" / "his wife Christina Lee": the partner's name, or nil.
+    static func partnerName(_ text: String) -> String? { grp(first(partnerRx, text), 1, text) }
+
     static func slug(_ name: String) -> String {
         let s = name.lowercased().folding(options: .diacriticInsensitive, locale: nil)
         let d = sub(rx(#"^-|-$"#), sub(rx(#"[^a-z0-9]+"#), s, "-"))

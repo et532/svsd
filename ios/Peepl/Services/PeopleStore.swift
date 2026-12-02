@@ -73,6 +73,18 @@ enum PeopleStore {
         return person
     }
 
+    /// A partner only mentioned in `person`'s note ("girlfriend named Christina"): a small profile, linked both ways as a WEAK mutual.
+    /// Nil when the note names nobody, or you already have someone by that name (then nothing is linked or changed).
+    @discardableResult
+    static func createPartner(of person: Person, note: String, in context: ModelContext) -> Person? {
+        guard let name = Capture.partnerName(note), name.lowercased() != person.name.lowercased(), matches(name: name, in: context).isEmpty else { return nil }
+        let partner = createPerson(Draft(name: name, context: person.context), note: "\(name) is \(person.firstName)'s partner. You haven't met them yet.", in: context)
+        link(person, partner)
+        person.weakKnows.append(partner.id); partner.weakKnows.append(person.id)
+        try? context.save()
+        return partner
+    }
+
     /// A note about someone you already have: it becomes a moment dated today (plus any to-do and interest tag) and,
     /// from a profile's mutual Add, a link.
     @discardableResult
@@ -102,7 +114,7 @@ enum PeopleStore {
     /// Removes the link both ways, with each side's note about the other, and saves.
     static func unlinkMutual(_ a: Person, _ b: Person, in context: ModelContext) {
         for (x, y) in [(a, b), (b, a)] {
-            x.knows.removeAll { $0 == y.id }; x.mutualNotes[y.id] = nil; x.updatedAt = Date()
+            x.knows.removeAll { $0 == y.id }; x.weakKnows.removeAll { $0 == y.id }; x.mutualNotes[y.id] = nil; x.updatedAt = Date()
         }
         try? context.save()
     }
@@ -337,6 +349,7 @@ enum PeopleStore {
         let ids = Set(gone.map(\.id))
         for p in (try? context.fetch(FetchDescriptor<Person>())) ?? [] where !ids.contains(p.id) {
             if p.knows.contains(where: ids.contains) { p.knows.removeAll(where: ids.contains) }
+            p.weakKnows.removeAll(where: ids.contains)
             if p.mutualNotes.keys.contains(where: ids.contains) { p.mutualNotes = p.mutualNotes.filter { !ids.contains($0.key) } }
         }
         gone.forEach(context.delete)

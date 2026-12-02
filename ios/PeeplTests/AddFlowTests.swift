@@ -30,6 +30,28 @@ final class AddFlowTests: XCTestCase {
         XCTAssertEqual(made.count, 2)
         XCTAssertTrue(made[0].knows.contains(made[1].id) && made[1].knows.contains(made[0].id))
     }
+    func testPartnerName() {
+        XCTAssertEqual(Capture.partnerName("Met Austin Liu at climbing. His girlfriend named Christina came too."), "Christina")
+        XCTAssertEqual(Capture.partnerName("Met Sam, his wife Dana Cole is a nurse"), "Dana Cole")
+        XCTAssertNil(Capture.partnerName("Met Sam, a partner at Kiln"))
+        XCTAssertNil(Capture.partnerName("Met Sam at a bar"))
+    }
+    @MainActor func testPartnerBecomesWeakMutual() async throws {
+        let ctx = ModelContext(try makeContainer())
+        let note = "Met Austin Liu at the climbing gym. He is a designer, girlfriend named Christina."
+        let austin = PeopleStore.createPerson(Capture.parsePerson(note, people: []), note: note, in: ctx)
+        XCTAssertEqual(austin.name, "Austin Liu")
+        let christina = try XCTUnwrap(PeopleStore.createPartner(of: austin, note: note, in: ctx))
+        XCTAssertEqual(christina.name, "Christina")
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Person>()), 2)
+        XCTAssertEqual(austin.knows, [christina.id]); XCTAssertEqual(christina.knows, [austin.id])
+        XCTAssertEqual(austin.weakKnows, [christina.id]); XCTAssertEqual(christina.weakKnows, [austin.id])
+        // someone you already have by that name is left alone
+        XCTAssertNil(PeopleStore.createPartner(of: austin, note: note, in: ctx))
+        // removing the link clears the flag
+        PeopleStore.unlinkMutual(austin, christina, in: ctx)
+        XCTAssertTrue(austin.weakKnows.isEmpty && christina.weakKnows.isEmpty)
+    }
     @MainActor func testSeveralPersonNoteAddsToExistingProfile() async throws {
         let ctx = ModelContext(try makeContainer())
         let maya = PeopleStore.createPerson(Capture.parsePerson("Met Maya Chen at a run club", people: []), note: "Met Maya Chen at a run club", in: ctx)

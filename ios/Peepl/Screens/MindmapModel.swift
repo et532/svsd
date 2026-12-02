@@ -68,6 +68,7 @@ final class MindmapModel {
     }
 
     var graph = ForceGraph(ids: [], pairs: [])
+    var weak = Set<String>()           // MindmapMath.pairKey of links the user only mentioned; drawn faint and dotted
     var radii: [String: Double] = [:]
     var x = 0.0, y = 0.0, k = 1.0      // view: offset from the screen center, scale
     var fitK = 1.0
@@ -111,8 +112,8 @@ final class MindmapModel {
     private var last: TimeInterval = 0, second: TimeInterval = 0, frames = 0, worst = 0.0, drawMs = 0.0
 
     /// Rebuild only when the set of people changes; old positions are kept.
-    func sync(ids: [String], pairs: [(String, String)], scores: [(id: String, score: Int)], initials: [String: String] = [:], groupKeys: [String: GroupKeys] = [:]) {
-        self.initials = initials
+    func sync(ids: [String], pairs: [(String, String)], scores: [(id: String, score: Int)], initials: [String: String] = [:], groupKeys: [String: GroupKeys] = [:], weak: Set<String> = []) {
+        self.initials = initials; self.weak = weak
         let keysChanged = keys.mapValues { [$0.city, $0.met, $0.job] } != groupKeys.mapValues { [$0.city, $0.met, $0.job] }
         keys = groupKeys
         let sig = ids.joined(separator: ",") + "|" + pairs.map { "\($0.0)-\($0.1)" }.joined(separator: ",")

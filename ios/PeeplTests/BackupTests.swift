@@ -37,6 +37,15 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(NameFixes.store.dictionary(forKey: NameFixes.key) as? [String: String], ["jorden": "Jordan"])
     }
 
+    func testWeakFlagRoundTrips() throws {
+        let a = ModelContext(try makeContainer())
+        add(a, "p1", knows: ["p2"]).weakKnows = ["p2"]; add(a, "p2", knows: ["p1"])
+        let data = try Data(contentsOf: BackupFile.export(people: all(a)))
+        let b = ModelContext(try makeContainer())
+        try BackupFile.read(data).restore(into: b, mode: .replace)
+        XCTAssertEqual(try all(b).map(\.weakKnows), [["p2"], []])
+    }
+
     func testMergeKeepsBothAndNeverDeletes() throws {
         let src = ModelContext(try makeContainer()); add(src, "b")
         let f = try fileOf(src)
