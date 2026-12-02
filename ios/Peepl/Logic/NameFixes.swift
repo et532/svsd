@@ -51,6 +51,7 @@ enum NameFixes {
         func add(_ n: String?) { if let n, !n.isEmpty, !out.contains(where: { $0.lowercased() == n.lowercased() }) { out.append(n) } }
         let group = Capture.splitPeople(text)
         group.forEach { add($0.name) }
+        add(Capture.partnerName(text)) // parsePerson skips her as the person met, but she is still a name to fix
         // a lone first word followed by "with", "at"... is just the start of a sentence: "Dinner with Maya"
         if group.isEmpty, let lead = Capture.parsePerson(text, people: people).name {
             let startsSentence = try! NSRegularExpression(pattern: #"^\s*\#(NSRegularExpression.escapedPattern(for: lead))\s+(?:with|at|in|on|for|to|and|of|the|an?)\b"#)
