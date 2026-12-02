@@ -72,7 +72,7 @@ enum Blobs {
     private static let byName: [String: Blob] = Dictionary(uniqueKeysWithValues: (all + cutouts).map { ($0.name, $0.blob) })
 
     /// Genders by person id, kept up to date by `GenderSync`; an avatar reads it in its body, so it redraws when a gender changes.
-    @Observable final class Registry { var genders: [String: Gender] = [:] }
+    @Observable final class Registry { var genders: [String: Gender] = [:]; var photos: [String: UIImage] = [:] }
     static let registry = Registry()
 
     private static let assigned: [String: String] = [
@@ -110,18 +110,20 @@ enum Blobs {
 struct Avatar: View {
     let id: String
     var size: CGFloat = 40
+    var ignoringPhoto = false // the editor's preview of "use the blob again"
 
     var body: some View {
         let blob = Blobs.blob(for: id)
         ZStack {
             LinearGradient(colors: blob.soft.map { Color(hex: $0) }, startPoint: .top, endPoint: .bottom)
-            if let img = Blobs.image(Blobs.name(for: id)) {
+            if !ignoringPhoto, let photo = Blobs.registry.photos[id] { Image(uiImage: photo).resizable().scaledToFill() }
+            else if let img = Blobs.image(Blobs.name(for: id)) {
                 if blob.cutout { Image(uiImage: img).resizable().scaledToFit().scaleEffect(1.12) }
                 else { Image(uiImage: img).resizable().scaledToFill().scaleEffect(size >= 60 ? 2.3 : 2.6) }
             }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
-        .overlay(Circle().stroke(.white, lineWidth: 2))
+        .overlay(Circle().stroke(Color(light: "ffffff", dark: "000000"), lineWidth: 2)) // white ring in light mode, black in dark
     }
 }

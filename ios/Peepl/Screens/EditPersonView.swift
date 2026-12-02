@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import PhotosUI
 
 /// Edit a person's name, job, places, story and closeness. The id never changes, so the avatar stays.
 struct EditPersonView: View {
@@ -8,6 +9,9 @@ struct EditPersonView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var f: PeopleStore.Edits
     @State private var confirmDiscard = false
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var newPhoto: Data? // chosen here, stored on Save
+    @State private var removePhoto = false
     private let original: PeopleStore.Edits
 
     init(person: Person) {
@@ -22,6 +26,7 @@ struct EditPersonView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    photoRow
                     field("Name", $f.name, id: "EditName")
                     field("Job", $f.job, id: "EditJob")
                     field("From", $f.from, id: "EditFrom")
@@ -53,10 +58,14 @@ struct EditPersonView: View {
             .navigationTitle("Edit person").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { if f == original { dismiss() } else { confirmDiscard = true } }.accessibilityIdentifier("EditCancel")
+                    Button("Cancel") { if f == original && newPhoto == nil && !removePhoto { dismiss() } else { confirmDiscard = true } }.accessibilityIdentifier("EditCancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { PeopleStore.edit(person, f, in: context); dismiss() }
+                    Button("Save") {
+                        PeopleStore.edit(person, f, in: context)
+                        if let d = newPhoto { PhotoStore.save(d, id: person.id) } else if removePhoto { PhotoStore.remove(person.id) }
+                        dismiss()
+                    }
                         .disabled(!canSave).accessibilityIdentifier("EditSave")
                 }
             }
@@ -65,7 +74,35 @@ struct EditPersonView: View {
                 Button("Keep editing", role: .cancel) {}
             }
         }
-        .interactiveDismissDisabled(f != original)
+        .interactiveDismissDisabled(f != original || newPhoto != nil || removePhoto)
+    }
+
+    private var hasPhoto: Bool { newPhoto != nil || (!removePhoto && Blobs.registry.photos[person.id] != nil) }
+
+    private var photoRow: some View {
+        HStack(spacing: 16) {
+            Group {
+                if let d = newPhoto, let img = UIImage(data: d) { Image(uiImage: img).resizable().scaledToFill().frame(width: 72, height: 72).clipShape(Circle()) }
+                else if removePhoto { Avatar(id: person.id, size: 72, ignoringPhoto: true) }
+                else { Avatar(id: person.id, size: 72) }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                PhotosPicker(selection: $pickerItem, matching: .images) {
+                    Text(hasPhoto ? "Change photo" : "Add your own photo").font(Theme.font(15, .medium)).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 14).frame(minHeight: 44).pastel(in: Capsule())
+                }
+                .accessibilityIdentifier("EditPhoto")
+                if hasPhoto {
+                    Button("Use the blob again") { newPhoto = nil; pickerItem = nil; removePhoto = true }
+                        .font(Theme.font(13)).foregroundStyle(Theme.inkMuted).frame(minHeight: 32).accessibilityIdentifier("EditPhotoRemove")
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .onChange(of: pickerItem) {
+            guard let item = pickerItem else { return }
+            Task { if let d = try? await item.loadTransferable(type: Data.self) { newPhoto = d; removePhoto = false } }
+        }
     }
 
     private func label(_ s: String) -> some View { Text(s).font(Theme.font(13, .medium)).foregroundStyle(Theme.inkMuted) }

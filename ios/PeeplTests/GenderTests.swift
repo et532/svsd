@@ -58,6 +58,17 @@ final class GenderTests: XCTestCase {
         let old = try JSONDecoder().decode(BackupFile.P.self, from: JSONEncoder().encode(file.people[0]).replacingGender())
         XCTAssertNil(old.gender, "files from before the field decode with none")
     }
+
+    func testPhotoIsStoredShrunkAndRemoved() throws {
+        let big = UIGraphicsImageRenderer(size: CGSize(width: 2000, height: 1000)).image { c in UIColor.red.setFill(); c.fill(CGRect(x: 0, y: 0, width: 2000, height: 1000)) }
+        XCTAssertTrue(PhotoStore.save(try XCTUnwrap(big.pngData()), id: "photo-test"))
+        let shown = try XCTUnwrap(Blobs.registry.photos["photo-test"])
+        XCTAssertEqual(Swift.max(shown.size.width, shown.size.height), 512)
+        XCTAssertNotNil(PhotoStore.data("photo-test"))
+        XCTAssertFalse(PhotoStore.save(Data("not an image".utf8), id: "photo-bad"))
+        PhotoStore.remove("photo-test")
+        XCTAssertNil(Blobs.registry.photos["photo-test"]); XCTAssertNil(PhotoStore.data("photo-test"))
+    }
 }
 
 private extension Data {

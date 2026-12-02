@@ -7,6 +7,7 @@ struct GenderSync: View {
     @Query private var people: [Person]
     var body: some View {
         Color.clear.frame(width: 0, height: 0)
+            .task { PhotoStore.loadAll() }
             .onChange(of: people.map(\.gender), initial: true) {
                 var map: [String: Gender] = [:]
                 for p in people { if let g = Gender(rawValue: p.gender), g != .other { map[p.id] = g } }

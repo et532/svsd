@@ -354,6 +354,7 @@ enum PeopleStore {
             if p.mutualNotes.keys.contains(where: ids.contains) { p.mutualNotes = p.mutualNotes.filter { !ids.contains($0.key) } }
         }
         gone.forEach(context.delete)
+        ids.forEach(PhotoStore.remove)
         try? context.save()
     }
 }
