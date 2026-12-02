@@ -130,7 +130,7 @@ private let metTime = rx(#"^(?:(?:(?:early|late|mid)[\s-]+)?(?:(?:spring|summer|
 private let metInnerAt = rx(#"\bat\s+(?:(?:an?|the)\s+)?(?!\d)([^.,]+)"#, .caseInsensitive)
 private let metInnerIn = rx(#"\b[Ii]n\s+(?:(?:an?|the)\s+)?(?!(?i:spring|summer|fall|autumn|winter|\#(monthAlt))\b)(\p{Lu}[^.,]*)"#)
 // what follows the place: another clause, or a second time
-private let metClause = rx(#"\s+(?:(?:back\s+)?when|while|because|since|(?:back\s+)?in\s+(?:19|20)\d{2}|last\s+(?:year|week|month|spring|summer|fall|autumn|winter)|(?:and\s+)?(?:(?:he|she|they|we)(?:'\p{L}+)?|(?:i|you)(?:'(?:m|ve|d|re)|\s+(?:was|were|am|are|met|had|have|got|went|used))))\b.*"#, .caseInsensitive)
+private let metClause = rx(#"\s+(?:(?:back\s+)?when|while|because|since|(?:back\s+)?in\s+(?:19|20)\d{2}|last\s+(?:year|week|month|spring|summer|fall|autumn|winter)|and\s+(?:have|has|had|became|become)|(?:and\s+)?(?:(?:he|she|they|we)(?:'\p{L}+)?|(?:i|you)(?:'(?:m|ve|d|re)|\s+(?:was|were|am|are|met|had|have|got|went|used))))\b.*"#, .caseInsensitive)
 
 // Rough coordinates for the places capture knows about. Anything else lands in New York.
 private let places: [String: (Double, Double)] = [
