@@ -29,7 +29,11 @@ struct Composer: View {
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduce
     private var recording: Bool { voice.state == .recording }
-    private var showNote: Bool { voice.state == .review && !plain && people != nil }
+    private var showNote: Bool { (voice.state == .review && !plain && people != nil) || fixing != nil }
+    /// Typed note: the caret offset of the name just tapped, which opens that name for retyping (cleared text, ghost of the old).
+    @State private var fixing: Int?
+    @State private var selection: TextSelection?
+    @State private var lastTextChange = Date.distantPast
     private var snap: Animation? { Motion.animation(Motion.snap, reduce: reduce) }
     private var swap: AnyTransition { reduce ? .opacity : .scale.combined(with: .opacity) }
     private var trimmed: String { (recording ? "" : text).trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -176,9 +180,26 @@ struct Composer: View {
     // NameNote brings 6 pt leading and 10 pt vertical padding of its own; trimmed so one line is no taller than the button
     private func note(_ n: NameNote) -> some View { n.padding(.leading, Self.textInset - 6).padding(.vertical, -1.5) }
 
+    /// A tap (not typing) that lands inside a name or place the note outlines: open it for retyping, old spelling ghosted.
+    private func tappedName(_ people: [any Named]) {
+        guard !recording, fixing == nil, Date().timeIntervalSince(lastTextChange) > 0.3, let sel = selection,
+              case .selection(let r) = sel.indices, r.isEmpty else { return }
+        // the selection can arrive a beat before the text it belongs to (a stale index traps in `distance`), so go through UTF-16 offsets
+        guard r.upperBound <= text.endIndex else { return }
+        let off = min(r.lowerBound.utf16Offset(in: text), text.utf16.count)
+        guard let before = String(text.utf16.prefix(off)) else { return }
+        let at = before.count
+        var pos = 0
+        for (i, seg) in NameFixes.splitNames(text, names: NameFixes.outlines(text, people: people)).enumerated() {
+            if i % 2 == 1, at >= pos, at < pos + seg.count { fixing = at; return }
+            pos += seg.count
+        }
+    }
+
     @ViewBuilder private var field: some View {
         if showNote, let people {
-            capped { note(NameNote(text: $text, fixed: $voice.fixed, people: people) { plain = true; focused = true }) }
+            capped { note(NameNote(text: $text, fixed: $voice.fixed, people: people, onPlain: { plain = true; fixing = nil; focused = true },
+                                   startOffset: fixing, onDone: fixing == nil ? nil : { fixing = nil; focused = true })) }
                 .defaultScrollAnchor(.bottom, for: .initialOffset) // opens at the end of the note, then stays where you put it
         } else {
             // With names to outline, the typed words are drawn by NameOutlines (bold + outline) and the field's own text is
@@ -187,9 +208,11 @@ struct Composer: View {
                 ScrollView {
                     ZStack(alignment: .topLeading) {
                         if !text.isEmpty { NameOutlines(text: text, people: people).frame(maxWidth: .infinity, alignment: .leading) }
-                        TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Theme.inkMuted), axis: .vertical)
+                        TextField("", text: $text, selection: $selection, prompt: Text(placeholder).foregroundStyle(Theme.inkMuted), axis: .vertical)
                             .font(Theme.font(16)).foregroundStyle(.clear).tint(Theme.ink)
                             .accessibilityIdentifier("composer").focused($focused)
+                            .onChange(of: text) { lastTextChange = Date() }
+                            .onChange(of: selection) { Task { try? await Task.sleep(for: .milliseconds(80)); tappedName(people) } } // after the text it belongs to has landed
                     }
                     .padding(.vertical, 9).padding(.leading, Self.textInset).frame(minHeight: Self.button)
                 }

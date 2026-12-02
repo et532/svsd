@@ -171,6 +171,8 @@ User's call: rewrite as a native **SwiftUI, iOS 26+** app in `ios/` (the web app
 
 - **Tab swipe and long press (2026-12-02, user's call, iOS):** two 32 pt strips over both screen edges (`RootView.edgeWidth`, `edgeStrips` in `Shell.swift`) own the Mindmap / Connections swipe, so a swipe that starts there can never tap a row or dot under it; the page follows the finger and the other page slides in from its side (both are mounted only during the swipe, `bothPages`; Connections skips its stagger then, `ConnectionsView(intro:)`). Toolbar taps slide the same way. **Long press** on a Connections row (context menu) or a mindmap dot (after 0.5 s still, confirmation dialog): Add mutual (someone new, or someone you know) and Delete (confirmed, with Undo) in `Components/PersonMenu.swift`. Checked on the Simulator only; not on a device.
 
+- **Add fixes (2026-12-02, iOS):** tapping an outlined name in the typed Add box clears it at once and shows a faded ghost of the old spelling (`Composer.tappedName`, reads the selection after 80 ms because the index can arrive before its text; never do index math on it unguarded). A bare "University" (name deleted) is not a school (`schoolRx1`, `parseLives`). The after-save screen has no Open profile / Add another buttons or count; the input says "Add another person".
+
 ## Orchestration
 
 For multi-part work, orchestration is used via ~/.claude/ORCHESTRATION.md (lead, builder, validator agents; briefs in .orchestration/).

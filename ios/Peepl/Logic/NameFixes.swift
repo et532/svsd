@@ -54,7 +54,7 @@ enum NameFixes {
     }
 
     private static let fullNameRx = try! NSRegularExpression(pattern: #"\b(?:with|met|meet|named|called|and)\s+(\p{Lu}[\p{L}'-]+\s+\p{Lu}[\p{L}'-]+)"#)
-    private static let schoolRx = try! NSRegularExpression(pattern: #"\b(?:\p{Lu}[\p{L}'-]+\s+(?:University|College|Institute)|(?:University|College) of\s+\p{Lu}[\p{L}'-]+)"#, options: .caseInsensitive)
+    private static let schoolRx = try! NSRegularExpression(pattern: #"\b(?:\p{Lu}[\p{L}'-]+\s+(?i:University|College|Institute)|(?i:University|College) of\s+\p{Lu}[\p{L}'-]+)"#)
 
     /// Names in a note: the new person capture reads, plus anyone you know (full name if said, else first name).
     static func detectNames(_ text: String, people: [any Named]) -> [String] {

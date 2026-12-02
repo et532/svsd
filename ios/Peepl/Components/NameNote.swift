@@ -27,9 +27,13 @@ struct NameNote: View {
     let people: [any Named]
     let onPlain: () -> Void
     var interactive = true
+    /// Typed notes: the caret offset (in characters) the user tapped; the name word under it opens for retyping at once.
+    var startOffset: Int?
+    /// Called after a retyped name is saved or abandoned (typed notes go back to the plain field).
+    var onDone: (() -> Void)?
 
     /// `tail`: what is glued to a name ("," in "Voltcell,"); one view with it, so it can't wrap alone onto the next line.
-    private struct Word: Identifiable { let id: Int; let text: String; let name: String?; let index: Int; var tail = "" }
+    private struct Word: Identifiable { let id: Int; let text: String; let name: String?; let index: Int; var tail = ""; var start = 0 }
     @State private var editing: Int?
     @State private var typed = ""
     @FocusState private var typing: Bool
@@ -37,13 +41,17 @@ struct NameNote: View {
 
     private var words: [Word] {
         let names = NameFixes.outlines(text, people: people)
-        var out: [Word] = []
+        var out: [Word] = [], base = 0 // base: where this segment starts in the text, in characters
         for (i, seg) in NameFixes.splitNames(text, names: names).enumerated() {
             var parts = seg.split(whereSeparator: \.isWhitespace).map(String.init)
             if i % 2 == 0, !out.isEmpty, let f = seg.first, !f.isWhitespace { out[out.count - 1].tail = parts.removeFirst() }
+            var cursor = seg.startIndex
             for (j, w) in parts.enumerated() {
-                out.append(Word(id: out.count, text: w, name: i % 2 == 1 ? seg : nil, index: j))
+                let at = seg.range(of: w, range: cursor..<seg.endIndex)?.lowerBound ?? cursor
+                out.append(Word(id: out.count, text: w, name: i % 2 == 1 ? seg : nil, index: j, start: base + seg.distance(from: seg.startIndex, to: at)))
+                cursor = seg.index(at, offsetBy: w.count, limitedBy: seg.endIndex) ?? seg.endIndex
             }
+            base += seg.count
         }
         return out
     }
@@ -61,6 +69,9 @@ struct NameNote: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10).padding(.leading, 6)
         .animation(Motion.animation(Motion.snap, reduce: reduce), value: editing)
+        .onAppear {
+            if let o = startOffset, let w = words.first(where: { $0.name != nil && o >= $0.start && o < $0.start + $0.text.count }) { typed = ""; editing = w.id }
+        }
     }
 
     @ViewBuilder private func nameWord(_ w: Word, _ name: String) -> some View {
@@ -91,6 +102,7 @@ struct NameNote: View {
     private func save(_ w: Word, _ name: String) {
         let t = typed.trimmingCharacters(in: .whitespaces)
         editing = nil
+        defer { onDone?() }
         guard !t.isEmpty, t != w.text else { return }
         text = NameFixes.rename(text, name: name, word: w.index, typed: t, people: people, fixed: &fixed)
     }

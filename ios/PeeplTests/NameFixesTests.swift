@@ -69,4 +69,11 @@ final class NameFixesTests: XCTestCase {
         let c = NameFixes.rename("Founder at Voltsel.", name: "Voltsel", word: 0, typed: "Jordan", people: ppl, fixed: &f2)
         XCTAssertEqual(c, "Founder at Jordan.") // a company is never linked to a person: stays "Jordan", not "Jordan Lee"
     }
+
+    /// Deleting "Vanderbilt" leaves "at University": nothing there is a name (the outline used to jump onto "at").
+    func testBareUniversityIsNotOutlined() {
+        XCTAssertEqual(NameFixes.outlines("Austin Lou is a junior studying economics at University. We met in class.", people: []), ["Austin Lou"])
+        XCTAssertTrue(NameFixes.outlines("He studies at Vanderbilt University.", people: []).contains("Vanderbilt University"))
+        XCTAssertTrue(NameFixes.outlines("She went to University of Michigan.", people: []).contains("University of Michigan"))
+    }
 }

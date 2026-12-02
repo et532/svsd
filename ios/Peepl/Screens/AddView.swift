@@ -113,13 +113,10 @@ struct AddView: View {
                                 .matchedGeometryEffect(id: "result", in: ns).transition(enter)
                         }
                     case .done(let p):
-                        counter
                         bubble
                         Button { nav.replaceTop(.profile(p.id)) } label: { ResultCard(person: p) }.buttonStyle(PressStyle(scale: 0.98))
                             .modifier(Arrive(0, scale: 0.96, spring: true)).matchedGeometryEffect(id: "result", in: ns)
-                        afterSave(open: p.id)
                     case .doneMany(let ps, let merged):
-                        counter
                         bubble
                         ForEach(Array(ps.enumerated()), id: \.element.id) { i, p in
                             Button { nav.replaceTop(.profile(p.id)) } label: { ResultCard(person: p) }.buttonStyle(PressStyle(scale: 0.98))
@@ -130,7 +127,6 @@ struct AddView: View {
                              : "\(AddMany.list(ps.map(\.firstName))) were met together, so they're linked as mutuals."
                              + (merged.isEmpty ? "" : " Added to the profile you already had for \(AddMany.list(ps.filter { merged.contains($0.id) }.map(\.name)))."))
                             .font(Theme.font(13)).foregroundStyle(Theme.inkMuted).modifier(Arrive(ps.count, step: 0.08))
-                        afterSave(open: ps[0].id)
                     }
                 }
                 .padding(.horizontal, 20).padding(.top, 80).padding(.bottom, 24)
@@ -145,29 +141,11 @@ struct AddView: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
                 if case .idle = phase { CoverChecklist(ticked: ticked).transition(.opacity) }
-                Composer(placeholder: MeetWhere.saved().first?.addPlaceholder ?? MeetWhere.defaultPlaceholder, autofocus: true, onSend: send, people: people,
+                Composer(placeholder: saved ? "Add another person" : MeetWhere.saved().first?.addPlaceholder ?? MeetWhere.defaultPlaceholder, autofocus: true, onSend: send, people: people,
                          primer: true, onText: coverText).id(composerKey)
             }
             .padding(.horizontal, AskBar.inset).padding(.bottom, 8) // same side inset as the ask bar
         }
-    }
-
-    @ViewBuilder private var counter: some View {
-        if let line = session.countLine { Text(line).font(Theme.mono(12)).foregroundStyle(Theme.inkMuted).transition(.opacity) }
-    }
-
-    /// Primary "Add another" (back to a fresh note, the composer keeps the keyboard up) and a quiet "Open profile".
-    private func afterSave(open id: String) -> some View {
-        VStack(spacing: 4) {
-            Button { withAnimation(Motion.animation(Motion.easeFast, reduce: reduce)) { session.another(); composerKey += 1; phase = .idle } } label: {
-                Text("Add another").font(Theme.font(16, .medium)).foregroundStyle(.white)
-                    .frame(maxWidth: .infinity).frame(height: 52).background(Theme.night, in: .capsule)
-            }.buttonStyle(PressStyle(scale: 0.97)).accessibilityIdentifier("addAnother")
-            Button { nav.replaceTop(.profile(id)) } label: {
-                Text("Open profile").font(Theme.font(15, .medium)).foregroundStyle(Theme.ink).frame(maxWidth: .infinity).frame(height: 44)
-            }.buttonStyle(PressStyle(scale: 0.97)).accessibilityIdentifier("openProfile")
-        }
-        .padding(.top, 8)
     }
 
     /// 300 ms after the last change; ticks only grow.
@@ -206,8 +184,12 @@ struct AddView: View {
         .padding(14).frame(maxWidth: .infinity).glass(20)
     }
 
+    /// A result is showing: the bar below it adds the next person.
+    private var saved: Bool { switch phase { case .done, .doneMany: true; default: false } }
+
     private func send(_ text: String) {
         tickTask?.cancel() // no parsing while the result is landing
+        if saved { session.another() }
         note = text
         if mutualOf != nil { return startNew() } // from a profile's "Add" mutual: always someone new
         switch AddPath.decide(text, people: people) {
