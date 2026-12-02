@@ -21,6 +21,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vincelin.peepl
+        DEVELOPMENT_TEAM: 7DPK8NQY53 # kept here because regenerating the project drops a team picked in Xcode
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Peepl
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO

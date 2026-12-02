@@ -146,7 +146,7 @@ struct AddView: View {
                 Composer(placeholder: MeetWhere.saved().first?.addPlaceholder ?? MeetWhere.defaultPlaceholder, autofocus: true, onSend: send, people: people,
                          primer: true, onText: coverText).id(composerKey)
             }
-            .padding(.horizontal, 16).padding(.bottom, 8)
+            .padding(.horizontal, AskBar.inset).padding(.bottom, 8) // same side inset as the ask bar
         }
     }
 
@@ -184,7 +184,7 @@ struct AddView: View {
 
     private var bubble: some View {
         Text(note).font(Theme.font(16)).foregroundStyle(Theme.ink).padding(14)
-            .background(.white.opacity(0.7), in: .rect(cornerRadius: 20)).frame(maxWidth: .infinity, alignment: .trailing)
+            .background(Theme.surface.opacity(0.7), in: .rect(cornerRadius: 20)).frame(maxWidth: .infinity, alignment: .trailing)
             .transition(reduce ? .opacity : .move(edge: .bottom).combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)).combined(with: .opacity))
     }
 

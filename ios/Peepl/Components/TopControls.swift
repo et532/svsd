@@ -17,6 +17,11 @@ struct TopControls: View {
         .padding(5)
         .frame(height: 54)
         .pastel(in: Capsule())
+        // drag across the pill: the blob follows the finger to whichever half it is over (taps on the buttons still work)
+        .highPriorityGesture(DragGesture(minimumDistance: 8).onChanged { v in
+            let t: Tab = v.location.x < 54 ? .mindmap : .connections   // pill is about 108 pt wide: 5 + 44 + 2 + 44 + 5
+            if tab != t { bounce[t, default: 0] += 1; withAnimation(Motion.animation(Motion.pop, reduce: reduce)) { tab = t } }
+        })
         .sensoryFeedback(.selection, trigger: tab)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }

@@ -5,6 +5,7 @@ import SwiftUI
 struct AuraBackground: View {
     var light = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let ground = light ? Theme.bg : Theme.mapGround
@@ -18,7 +19,7 @@ struct AuraBackground: View {
                     let period = [14.0, 19, 22, 25][i], ph = Double(i) * 1.7
                     let dx = sin(t / period * 2 * .pi + ph) * size.width * 0.22
                     let dy = cos(t / (period + 3) * 2 * .pi + ph) * size.height * 0.12
-                    let c = Color(hex: o.color).opacity(light ? 0.8 : 1)
+                    let c = Color(hex: o.color).opacity((light ? 0.8 : 1) * (scheme == .dark ? 0.4 : 1))
                     let r = max(o.w, o.h) / 2 * s * 1.9
                     let center = CGPoint(x: o.x * s + dx, y: o.y * size.height / 852 + dy)
                     var g = ctx
