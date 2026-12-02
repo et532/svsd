@@ -66,7 +66,7 @@ struct FindView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            Composer(placeholder: "Ask me about people", autofocus: preset == nil, onSend: { ask($0) }, startVoice: voice).padding(.horizontal, 16).padding(.bottom, 8)
+            Composer(placeholder: "Ask me about people", autofocus: preset == nil, onSend: { ask($0) }, startVoice: voice).padding(.horizontal, AskBar.inset).padding(.bottom, 8)
         }
         .onChange(of: shown) { // an edit behind this screen: show the new text on the cards; never ask again (that could call OpenAI)
             guard let a = asked, case .people(let ans) = a.result else { return }
@@ -214,13 +214,13 @@ private struct FindCard: View {
                         }
                     } label: {
                         Text(action.label).font(Theme.font(15, .medium)).foregroundStyle(Theme.ink)
-                            .frame(maxWidth: .infinity).frame(height: 44).background(.white, in: .capsule)
+                            .frame(maxWidth: .infinity).frame(height: 44).background(Theme.surface, in: .capsule)
                     }.buttonStyle(PressStyle(scale: 0.95))
                     .transition(.scale(scale: 0.95, anchor: .top).combined(with: .opacity))
                 } else {
                     TextField("", text: Binding(get: { text ?? "" }, set: { text = $0 }), prompt: Text(writing ? "Writing…" : "").foregroundColor(Theme.inkMuted.opacity(pulse ? 1 : 0.4)), axis: .vertical)
                         .font(Theme.font(16)).foregroundStyle(Theme.ink).lineLimit(3...10).disabled(writing)
-                        .padding(12).background(.white.opacity(0.8), in: .rect(cornerRadius: 16))
+                        .padding(12).background(Theme.surface.opacity(0.8), in: .rect(cornerRadius: 16))
                         .overlay { if writing && !reduce { Shimmer().opacity(0.35).clipShape(.rect(cornerRadius: 16)).allowsHitTesting(false) } }
                         .onChange(of: writing) { _, w in
                             // pulse the prompt only while writing; none under Reduce Motion

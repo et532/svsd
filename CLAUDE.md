@@ -170,3 +170,5 @@ User's call: rewrite as a native **SwiftUI, iOS 26+** app in `ios/` (the web app
 For multi-part work, orchestration is used via ~/.claude/ORCHESTRATION.md (lead, builder, validator agents; briefs in .orchestration/).
 
 **Cloud sessions** don't get the Mac's `~/.claude`, so `.orchestration/cloud/` holds copies of the rules and agent files, and a `SessionStart` hook in `.claude/settings.json` runs `.orchestration/cloud/install.sh` there (it does nothing locally). Re-copy them after editing the originals. Not yet tried in a real cloud session; cloud machines can't build or test iOS.
+
+- **Dark mode (2026-12-01, iOS, user's ask):** Settings → Appearance (System / Light / Dark, `Appearance` in `Theme.swift`, `peepl.appearance`, applied with `preferredColorScheme` in `PeeplApp`). `Theme` tokens are dynamic (`Color(light:dark:)`); auras / mindmap orbs / shimmer dim in dark. Builds; **not looked at on a screen yet**, and onboarding (own dark steps) and the profile banners were not reworked.

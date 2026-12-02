@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 extension Color {
     init(hex: String) {
@@ -8,23 +9,30 @@ extension Color {
     }
 }
 
+extension Color {
+    /// A color that follows light / dark mode (and the in-app Appearance setting, which sets the color scheme).
+    init(light: String, dark: String) {
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(Color(hex: dark)) : UIColor(Color(hex: light)) })
+    }
+}
+
 // Tokens from DESIGN-FOUNDATION.md / the web app's :root. The app uses off-white, never the old cream.
 // Palette (2026-11-27, user's call): neutrals tinted toward the ink's lavender, `night` for primary buttons,
 // one blue `accent` for active / recording / open states, and `lime` only for the success toast.
 enum Theme {
-    static let bg = Color(hex: "f4f3f6")
-    static let ink = Color(hex: "16121c")
-    static let inkMuted = Color(hex: "5b5361")
-    static let night = Color(hex: "1c1522")
-    static let pressed = Color(red: 22 / 255, green: 18 / 255, blue: 28 / 255).opacity(0.08)
-    static let surface = Color(hex: "faf7ff") // pastel card / button fill
-    static let edge = Color(hex: "e6def5") // pastel hairline
+    static let bg = Color(light: "f4f3f6", dark: "100d14")
+    static let ink = Color(light: "16121c", dark: "f1edf7")
+    static let inkMuted = Color(light: "5b5361", dark: "a79fb0")
+    static let night = Color(light: "1c1522", dark: "4a3d63") // buttons that carry white text
+    static let pressed = Color(light: "16121c", dark: "ffffff").opacity(0.08)
+    static let surface = Color(light: "faf7ff", dark: "1d1825") // pastel card / button fill
+    static let edge = Color(light: "e6def5", dark: "322a40") // pastel hairline
     static let shade = Color(hex: "3b2a5e") // lavender-dark: bottom gradients, soft shadows
-    static let lavender = Color(hex: "eee7fb") // text boxes (Composer)
-    static let mapGround = Color(hex: "edecf0") // mindmap / Add / Find ground
+    static let lavender = Color(light: "eee7fb", dark: "262033") // text boxes (Composer)
+    static let mapGround = Color(light: "edecf0", dark: "0b090e") // mindmap / Add / Find ground
     static let ground300 = Color(hex: "cdcbd1") // "Met ..." line on dark heroes
     static let lime = Color(hex: "d6f23c") // toast check and Undo
-    static let accent = Color(hex: "2F4FD0") // the one blue (the aura's): open moment, recording waveform
+    static let accent = Color(light: "2F4FD0", dark: "7d93ff") // the one blue (the aura's): open moment, recording waveform
 }
 
 extension View {
@@ -73,4 +81,12 @@ extension Theme {
         default: .title
         }
     }
+}
+
+/// The Appearance setting: follow the phone, or force light / dark.
+enum Appearance: String, CaseIterable, Identifiable {
+    static let key = "peepl.appearance"
+    case system, light, dark
+    var id: String { rawValue }
+    var scheme: ColorScheme? { self == .system ? nil : self == .light ? .light : .dark }
 }

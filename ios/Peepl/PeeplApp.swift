@@ -17,10 +17,12 @@ struct PeeplApp: App {
         #endif
     }
 
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
+
     var body: some Scene {
         WindowGroup {
             switch container {
-            case .success(let c): RootView().modelContainer(c)
+            case .success(let c): RootView().modelContainer(c).preferredColorScheme(appearance.scheme)
             case .failure(let error): StoreErrorView(error: error)
             }
         }

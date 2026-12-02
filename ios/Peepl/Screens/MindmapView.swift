@@ -3,6 +3,7 @@ import SwiftData
 
 struct MindmapView: View {
     @Environment(Nav.self) private var nav
+    @Environment(\.colorScheme) private var scheme
     @Query(sort: \Person.id) private var allPeople: [Person]
     private var people: [Person] {
         // "View connections" shows everyone, so the person's links are all there
@@ -107,10 +108,13 @@ struct MindmapView: View {
         .ignoresSafeArea()
     }
 
+    private func startsAtEdge(_ v: DragGesture.Value) -> Bool { v.startLocation.x < 28 || v.startLocation.x > size.width - 28 }
+
     private var drag: some Gesture {
         DragGesture(minimumDistance: 0)
-            .onChanged { v in if !pinching { model.touchMoved(v.location, size: size) }; paused = false }
+            .onChanged { v in if !pinching, !startsAtEdge(v) { model.touchMoved(v.location, size: size) }; paused = false }
             .onEnded { v in
+                if startsAtEdge(v) { return } // a swipe in from the screen edge switches tabs (Shell); it must not pan the map
                 if let tap = model.touchEnded(v.location, size: size) { selectedId = tap }
                 paused = false
             }
@@ -209,7 +213,7 @@ struct MindmapView: View {
                 return .init(color: c.opacity(j == 12 ? 0 : 0.5 * erfc((u - edge) / (sigma * 2.0.squareRoot()))), location: u)
             }
             var g = ctx
-            g.opacity = o.op
+            g.opacity = o.op * (scheme == .dark ? 0.45 : 1)
             g.translateBy(x: o.x, y: o.y); g.scaleBy(x: o.w / 2 * ext, y: o.h / 2 * ext)
             g.fill(Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)), with: .radialGradient(Gradient(stops: stops), center: .zero, startRadius: 0, endRadius: 1))
         }

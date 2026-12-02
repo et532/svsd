@@ -176,6 +176,15 @@ struct RootView: View {
             .sheet(isPresented: $showSettings) { SettingsView().presentationDetents([.medium, .large]) }
             VStack { Spacer(); AskBar() }.ignoresSafeArea(edges: .bottom) // measured from the screen edge; also stays put under Add / Find instead of riding the keyboard
             }
+            // swipe in from the left edge for Mindmap, from the right edge for Connections (only with nothing open on top)
+            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { v in
+                let w = UIScreen.main.bounds.width, dx = v.translation.width, dy = v.translation.height
+                guard nav.layers.isEmpty, !showOnboarding, abs(dx) > 60, abs(dx) > abs(dy) * 1.5 else { return }
+                let to: Tab? = v.startLocation.x < 28 && dx > 0 ? .mindmap : v.startLocation.x > w - 28 && dx < 0 ? .connections : nil
+                guard let to, to != nav.tab else { return }
+                nav.focus = nil
+                withAnimation(Motion.animation(Motion.pop, reduce: reduce)) { nav.tab = to }
+            })
             // the mindmap's orbs are drawn in its Canvas inside this container, so it must not scale or shift there (an edge would show); Connections' ground is separate
             // drawing only, as in GrowTransition: scaleEffect / offset are seen by layout, so the list and the ask bar's gradient
             // lost the bottom safe area the moment they moved and ended in a hard line above the home indicator
@@ -211,7 +220,7 @@ struct RootView: View {
                     }
                     .font(Theme.font(15, .medium))
                     .padding(.horizontal, 18).padding(.vertical, 12)
-                    .background(Theme.ink, in: .capsule)
+                    .background(Theme.night, in: .capsule)
                     .padding(.bottom, 90)
                 }
                 .transition(reduce ? .opacity : .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.92)))
