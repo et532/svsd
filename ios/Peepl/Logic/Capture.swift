@@ -110,6 +110,7 @@ private let coachesRx = rx(#"^coaches\s+(\w+)\b.*"#, .caseInsensitive)
 private let remRx = rx(#"\b(\#(into)|climbs?|loves?|likes?|enjoys?|plays?|runs(?! club)|has an?|collects?|training)\b[^.,]*"#, .caseInsensitive)
 private let goalRx = rx(#"\b(?:wants to|is trying to|hopes to|plans to) ([^.,]+)"#, .caseInsensitive)
 private let folRx = rx(#"\b(owe|intro|follow up|send|asked me|ask about)\b[^.]*"#, .caseInsensitive)
+private let sharedRx = rx(#"\bwe (watch|play) (?:it|them|that|this) together"#, .caseInsensitive)
 private let followWord = rx(#"\b(intro|send|follow up|remind|ask|owe)\b"#, .caseInsensitive)
 private let workRx = rx(#"demo day|conference|summit|office|work|pitch|founders?|climate week|config"#, .caseInsensitive)
 private let socialRx = rx(#"party|dinner|bar|friend"#, .caseInsensitive)
@@ -189,7 +190,8 @@ enum Capture {
         var out = Draft()
         let t = trim(text)
         if t.isEmpty { return out }
-        out.name = grp(first(nameRx1, t), 1, t) ?? grp(first(nameRx2, t), 1, t)
+        let tn = sub(partnerRx, t) // "girlfriend named Christina" is not who you met
+        out.name = grp(first(nameRx1, tn), 1, tn) ?? grp(first(nameRx2, tn), 1, tn)
         out.company = parseCompany(t)
         let firstSentence = String(t.prefix { !".!?".contains($0) })
         // "designer at Kiln": a capitalized name after "at" is the company, not where you met
@@ -216,6 +218,10 @@ enum Capture {
         if let rem = grp(first(remRx, t), 0, t) { out.remember = cut(trim(head(andButRx, rem))) }
         if let goal = grp(first(goalRx, t), 1, t) { out.goal = cut("Wants to \(trim(goal))") }
         if let fol = grp(first(folRx, t), 0, t) { out.follow = cut(trim(fol)) }
+        // "he loves Formula One and we watch it together" -> a to-do; "we went to Burger King" is past, so a moment, never a to-do
+        if out.follow == nil, let verb = grp(first(sharedRx, t), 1, t), let hobby = interest(out.remember), let first = out.name?.split(separator: " ").first {
+            out.follow = "\(verb.capitalized) \(hobby) with \(first)"
+        }
         out.from = parseFrom(t)
         out.lives = parseLives(t)
 
@@ -280,12 +286,11 @@ enum Capture {
         return d.company.map { "\(title) @ \($0)" } ?? title
     }
 
-    static func tagsOf(_ d: Draft) -> [String] {
-        var tags: [String] = []
-        for t in [roleOf(d)?.lowercased(), interest(d.remember), activity(d.met)] {
-            if let t, !t.isEmpty, !tags.contains(t) { tags.append(t) }
-        }
-        return tags.isEmpty ? ["new"] : tags
+    /// Hobbies and interests only (never a job, life stage or where you met), Title Case. `known` are tags other people have:
+    /// one the note's interest phrase names keeps its spelling.
+    static func tagsOf(_ d: Draft, known: [String] = []) -> [String] {
+        guard let t = interest(d.remember) else { return [] }
+        return [known.first { $0.caseInsensitiveCompare(t) == .orderedSame } ?? t]
     }
 
     static func today() -> String {
@@ -319,17 +324,17 @@ enum Capture {
         return r.isEmpty ? nil : r
     }
 
-    /// "Loves pottery" -> "pottery"; "Climbs Tuesdays" -> "climbs".
+    /// "Loves pottery" -> "Pottery"; "loves Formula One" -> "Formula One"; nil unless the note says an interest phrase.
     static func interest(_ remember: String?) -> String? {
         guard let remember else { return nil }
         let words = sub(intoHead, remember.lowercased(), "loves").split(whereSeparator: \.isWhitespace).map(String.init)
         guard let w0 = words.first else { return nil }
-        guard ["love", "loves", "like", "likes", "enjoy", "enjoys", "play", "plays", "collect", "collects", "has", "into"].contains(w0) else { return w0 }
+        guard ["love", "loves", "like", "likes", "enjoy", "enjoys", "play", "plays", "collect", "collects", "has", "into"].contains(w0) else { return nil }
         let rest = words.dropFirst().filter { !["a", "an", "the", "my", "every"].contains($0) }
         let end = rest.firstIndex { ["on", "at", "in", "and", "to", "with", "every", "for"].contains($0) }
         let n = end.map { min($0 - rest.startIndex, 2) } ?? 2
         let s = rest.prefix(n).joined(separator: " ")
-        return s.isEmpty ? nil : s
+        return s.isEmpty ? nil : s.capitalized
     }
 
     /// The activity in a place you met ("pickleball meetup" -> "pickleball", "run club" -> "running").

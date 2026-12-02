@@ -219,7 +219,7 @@ final class LastTalkedTests: XCTestCase {
         let ctx = ModelContext(try makeContainer())
         let p = create("Met Sam Rivera at a pickleball meetup, loves trail running, wants to train for a half marathon. Owe her an intro.", ctx)
         XCTAssertEqual(p.orderedTodos.map(\.text), ["Owe her an intro", "Ask about their plan to train for a half marathon"])
-        XCTAssertTrue(p.tags.contains("trail running"))
+        XCTAssertTrue(p.tags.contains("Trail Running"))
     }
 
     func testAddNoteTagsTheInterestOnceAndAddsNoTodo() throws {
@@ -228,7 +228,7 @@ final class LastTalkedTests: XCTestCase {
         var d = Draft(); d.remember = "loves pottery"
         PeopleStore.addNote(d, note: "Loves pottery", to: p, in: ctx)
         PeopleStore.addNote(d, note: "Loves pottery", to: p, in: ctx)
-        XCTAssertEqual(p.tags, ["a", "pottery"]); XCTAssertTrue(p.todos.isEmpty)
+        XCTAssertEqual(p.tags, ["a", "Pottery"]); XCTAssertTrue(p.todos.isEmpty)
     }
 
     /// The profile line and the Add card's month-year, for `last` with these moment dates.

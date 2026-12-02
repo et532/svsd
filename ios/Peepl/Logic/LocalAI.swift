@@ -262,9 +262,9 @@ enum LocalAI {
         var lives: String
         @Guide(description: "Where or how you met, exactly as written, else empty")
         var met: String
-        @Guide(description: "An interest of theirs, under 8 words, else empty")
+        @Guide(description: "A hobby or interest they love, e.g. \"Loves Formula One\", under 8 words; never a job, school year or where you met; else empty")
         var interest: String
-        @Guide(description: "Something the user wants to do next with them, under 8 words, else empty")
+        @Guide(description: "Something the user will do with them in the future, e.g. \"Watch Formula One with Austin\", under 8 words; never a place or something already done; else empty")
         var followUp: String
     }
     #endif

@@ -29,7 +29,7 @@ final class PeopleStoreTests: XCTestCase {
         XCTAssertEqual(p.name, "Sam Rivera")
         XCTAssertEqual(p.profession, "Designer @ Kiln")
         XCTAssertEqual(p.met.context, "pickleball meetup")
-        XCTAssertTrue(Set(["designer", "trail running", "pickleball"]).isSubset(of: p.tags))
+        XCTAssertEqual(p.tags, ["Trail Running"]) // interests only, not the job or where you met
         XCTAssertEqual(p.todos.map(\.text), []) // an interest is a tag, not a to-do
         XCTAssertEqual(p.moments.count, 1)
         XCTAssertTrue(p.moments[0].firstMeeting)
@@ -48,7 +48,7 @@ final class PeopleStoreTests: XCTestCase {
         let all = try ctx.fetch(FetchDescriptor<Person>())
         let sam = try XCTUnwrap(all.first { $0.name == "Sam Rivera" })
         XCTAssertEqual(sam.todos.map(\.text), ["Send the trail map"])
-        XCTAssertTrue(sam.tags.contains("trail running"))
+        XCTAssertTrue(sam.tags.contains("Trail Running"))
         XCTAssertEqual(sam.moments.map(\.title), ["Met at pickleball meetup"])
     }
 
