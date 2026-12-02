@@ -25,6 +25,7 @@ struct MindmapView: View {
     @State private var pressed = false           // this touch became a long press: its lift is not a tap
     @State private var menuPerson: Person?
     @State private var deleting: Person?
+    @State private var mutualFor: Person?
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     private func sync() {
@@ -65,12 +66,12 @@ struct MindmapView: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: menuPerson?.id)
         .confirmationDialog(menuPerson?.name ?? "", isPresented: Binding(get: { menuPerson != nil }, set: { if !$0 { menuPerson = nil } }), titleVisibility: .visible) {
             if let p = menuPerson {
-                Button("Open profile") { nav.open(p.id, from: .zero) }
-                Button("Mark talked today") { PersonActions.talked(p, nav: nav, context: context) }
+                Button("Add mutual") { Task { try? await Task.sleep(for: .milliseconds(450)); mutualFor = p } }
                 Button("Delete person", role: .destructive) { Task { try? await Task.sleep(for: .milliseconds(450)); deleting = p } }
             }
         }
         .deleteDialog($deleting, everyone: allPeople)
+        .mutualDialog($mutualFor, everyone: allPeople)
         .sensoryFeedback(.selection, trigger: selectedId)
         .sensoryFeedback(.selection, trigger: groupBy)
         .sensoryFeedback(.impact(weight: .light), trigger: limitHits)

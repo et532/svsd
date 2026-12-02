@@ -9,6 +9,7 @@ struct ConnectionsView: View {
     @State private var sort = Sort.nameAZ
     @State private var snoozed = Nudges.load()
     @State private var deleting: Person?
+    @State private var mutualFor: Person?
     @State private var intro: Bool   // the first-load stagger plays once, not on every scroll or filter change
     init(intro: Bool = true) { _intro = State(initialValue: intro) }
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -43,8 +44,7 @@ struct ConnectionsView: View {
     private func when(_ n: Int) -> String { n == 0 ? "Today" : n == 1 ? "Tomorrow" : "In \(n) days" }
 
     @ViewBuilder private func menu(_ p: Person) -> some View {
-        Button { nav.open(p.id, from: .zero) } label: { Label("Open profile", systemImage: "person.crop.circle") }
-        Button { PersonActions.talked(p, nav: nav, context: context) } label: { Label("Mark talked today", systemImage: "checkmark.circle") }
+        Button { mutualFor = p } label: { Label("Add mutual", systemImage: "person.badge.plus") }
         Button(role: .destructive) { deleting = p } label: { Label("Delete", systemImage: "trash") }
     }
 
@@ -123,6 +123,7 @@ struct ConnectionsView: View {
             .padding(.top, 27).padding(.bottom, 18)
             .ignoresSafeArea(.keyboard)
             .deleteDialog($deleting, everyone: allPeople)
+            .mutualDialog($mutualFor, everyone: allPeople)
     }
 }
 

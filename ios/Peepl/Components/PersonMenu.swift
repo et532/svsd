@@ -35,7 +35,25 @@ private struct DeleteDialog: ViewModifier {
     }
 }
 
+/// "Add mutual" for whoever `person` holds: someone new (the Add flow, linked to them) or someone you already have.
+private struct MutualFlow: ViewModifier {
+    @Binding var person: Person?
+    let everyone: [Person]
+    @State private var picking: Person?
+    @Environment(Nav.self) private var nav
+    @Environment(\.modelContext) private var context
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog("Add a mutual", isPresented: Binding(get: { person != nil }, set: { if !$0 { person = nil } }), titleVisibility: .visible) {
+                Button("Someone new") { if let p = person { nav.push(.add(mutualOf: p.id)) } }
+                Button("Someone you know") { picking = person }
+            }
+            .sheet(item: $picking) { p in MutualPickerView(person: p, everyone: everyone) { PeopleStore.linkMutual(p, $0, in: context) } }
+    }
+}
+
 extension View {
+    func mutualDialog(_ person: Binding<Person?>, everyone: [Person]) -> some View { modifier(MutualFlow(person: person, everyone: everyone)) }
     /// The "Delete name?" confirmation for whoever `person` holds.
     func deleteDialog(_ person: Binding<Person?>, everyone: [Person]) -> some View { modifier(DeleteDialog(person: person, everyone: everyone)) }
 }
