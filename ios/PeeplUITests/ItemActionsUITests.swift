@@ -23,7 +23,14 @@ final class ItemActionsUITests: XCTestCase {
         // hittable is not enough: a row peeking out under the ask bar is hittable only on the strip below the bar, at the screen's
         // bottom edge, and a tap there never reaches it (seen: tap at y 873 of 874, the profile never opened)
         func clear() -> Bool { row.isHittable && row.frame.midY > 150 && row.frame.midY < app.frame.height - 140 }
+        var up: Bool? // which way to look while the row is off screen, decided once (each lookup of an absent row costs ~3 s)
         for _ in 0..<40 {
+            if !row.exists {
+                if up == nil { up = !((rows.allElementsBoundByIndex.first?.label ?? "") > name) }
+                for _ in 0..<2 { if up! { app.swipeUp(velocity: .fast) } else { app.swipeDown(velocity: .fast) } }
+                continue
+            }
+            up = nil
             // a fast swipe leaves the list coasting, and a tap on a moving row only stops it: wait until the row rests
             var last = row.exists ? row.frame : .zero
             for _ in 0..<20 { Thread.sleep(forTimeInterval: 0.4); let f = row.exists ? row.frame : .zero; if f == last { break }; last = f }
@@ -41,8 +48,10 @@ final class ItemActionsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = (disk ? [] : ["-PeeplInMemory", "YES"]) + ["-PeeplSkipOnboarding", "YES", "-PeeplToastSeconds", disk ? "120" : "5", "-PeeplAPIBase", "http://127.0.0.1:9"]
         app.launch()
-        if disk, app.buttons["Try with sample people"].waitForExistence(timeout: 10) { app.buttons["Try with sample people"].tap() }
-        XCTAssertTrue(app.buttons["Connections"].waitForExistence(timeout: 30)); app.buttons["Connections"].tap()
+        // the store already holds the samples on a relaunch: don't wait out the whole 10 s for a button that never comes
+        let load = app.buttons["Try with sample people"], tabs = app.buttons["Connections"]
+        if disk, !tabs.waitForExistence(timeout: 2), load.waitForExistence(timeout: 10) { load.tap() }
+        XCTAssertTrue(tabs.waitForExistence(timeout: 30)); tabs.tap()
         let row = scrollTo(app, "Jordan Lee"); XCTAssertTrue(row.isHittable, app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " | ")); row.tap()
         XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 40))
         return app
